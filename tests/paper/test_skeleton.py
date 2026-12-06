@@ -383,7 +383,8 @@ class TestAnonymity(unittest.TestCase):
         self.assertIn("full responsibility", text)
 
 
-IDENTIFYING = AUTHOR_STRINGS + ["buckleson", "vjk7989", "vijay", "Tadepalli"]
+REPO_URL = "https://github.com/vjk7989/TMCP-Tiered-Secure-MCP"
+IDENTIFYING = AUTHOR_STRINGS +["buckleson", "vjk7989", "vijay", "Tadepalli"]
 ARCH_ADR = ROOT / "architecture-record-document.md"
 
 
@@ -441,7 +442,8 @@ class TestR1P8Review(unittest.TestCase):
                 self.assertNotRegex(strip_tex_comments(p.read_text(encoding="utf-8")), r"\\thanks\b")
 
     def test_sections_bib_data_figures_have_no_identifying_strings(self):
-        files = sorted(SECTIONS_DIR.glob("*.tex")) + [BIB]
+        # appendix.tex is named-only (see test_named_appendix_carries_the_repository_link)
+        files = [p for p in sorted(SECTIONS_DIR.glob("*.tex")) if p.name != "appendix.tex"] + [BIB]
         files += sorted((PAPER / "data").glob("*")) + sorted((PAPER / "figures").glob("*"))
         self.assertGreater(len(files), len(SECTIONS))
         for p in files:
@@ -454,9 +456,29 @@ class TestR1P8Review(unittest.TestCase):
 
     def test_no_repository_link_in_paper_sources(self):
         for p in sorted(SECTIONS_DIR.glob("*.tex")) + [MAIN, BIB]:
+            if p.name == "appendix.tex":
+                continue
             body = strip_tex_comments(p.read_text(encoding="utf-8"))
             with self.subTest(p=p.name):
                 self.assertNotRegex(body, r"(?i)github\.com/(vjk7989|[^/}]*tmcp)")
+
+    def test_named_appendix_carries_the_repository_link(self):
+        # the only source file with the link; main.tex reaches it only through the named conditional
+        body = strip_tex_comments((SECTIONS_DIR / "appendix.tex").read_text(encoding="utf-8"))
+        self.assertEqual(body.count(REPO_URL), 1)
+        self.assertEqual(len(re.findall(r"github\.com", body)), 1)
+        for s in IDENTIFYING:
+            if s != "vjk7989":
+                self.assertNotIn(s.lower(), body.lower())
+        self.assertIn("\\ifdefined\\named\\input{sections/appendix}\\fi\n", self.main)
+
+    def test_named_pdf_has_the_repository_link_and_anonymous_pdf_has_none(self):
+        named = "".join(pdf_text("main-named.pdf").split())
+        anon = "".join(pdf_text("main.pdf").split()).lower()
+        if not named or not anon:
+            self.skipTest("PDFs not built")
+        self.assertIn(REPO_URL, named)
+        self.assertNotIn("github.com/vjk7989", anon)
 
     def test_pdf_metadata_author_empty_and_title_matches(self):
         m = re.search(r"\\hypersetup\{(.*?)\}\s*$", self.main, re.M)

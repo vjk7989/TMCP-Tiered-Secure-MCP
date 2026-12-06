@@ -54,6 +54,8 @@ Registrations, revocations and audit roots go to the quorum-signed ledger, off t
 
 The scripted attackers show that the mechanisms reject these attacks. They say nothing about LLM behaviour.
 
+The full list of test runs, their results and the commands to repeat them is in [docs/test-results.md](docs/test-results.md).
+
 Read the paper: [paper/pdf/TMCP-Tiered-Secure-MCP.pdf](paper/pdf/TMCP-Tiered-Secure-MCP.pdf).
 An anonymous version is in `paper/pdf/TMCP-Tiered-Secure-MCP-anonymous.pdf`.
 
@@ -80,7 +82,7 @@ The files `scripts/env-paper.sh`, `proofs/run.sh` and `tests/tools/lib.sh` conta
 ## Status
 
 This is a research prototype. Do not use it in production.
-The authors submitted the paper for peer review.
+The authors submitted the paper for peer review. A preprint will follow on arXiv.
 
 ## Licence
 
