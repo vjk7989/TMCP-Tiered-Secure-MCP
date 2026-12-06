@@ -1,0 +1,77 @@
+\section{Background and Related Work}\label{sec:background}
+\subsection{MCP Architecture}
+MCP has three roles.
+The host runs the LLM agent and enforces user consent.
+The host starts one client for each server.
+Each client keeps one session with one server~\cite{mcpspec}.
+
+The client and server exchange JSON-RPC 2.0 messages~\cite{jsonrpc2} that travel over stdio or HTTP.
+A server offers tools, resources and prompts.
+A server can also ask the client for a model completion, called sampling.
+The base protocol has no message authentication.
+A server states its own capabilities, and the client has no means to check them.
+
+\subsection{Related Work}
+We group related work in five parts.
+
+\emph{Threat studies and taxonomies.}
+A STRIDE and DREAD analysis of five MCP components scores tool poisoning as critical~\cite{huang2026threat}.
+The MCP-DPT taxonomy maps each attack to a defence layer~\cite{rostamzadeh2026mcpdpt}.
+The MCPShield taxonomy lists 23 attack vectors~\cite{acharya2026formal}.
+These studies give our requirements and our attack list.
+
+\emph{Measurement studies.}
+Registry studies find vulnerable servers, weak registry checks~\cite{li2026firstlook} and silent drift of advertised tools~\cite{kraishan2026drift}.
+A client study shows that tool names can bind to the wrong provider~\cite{anbiaee2026misbinding}.
+These studies motivate tool record pins and self-certifying server identifiers in TMCP.
+They measure and detect, and they do not propose a protocol change.
+
+\emph{Protocol fixes and defence architecture.}
+AttestMCP adds capability certificates, per-message MACs with nonces, and origin tags~\cite{maloyan2026breaking}.
+SMCP adds registered identities, mutual authentication, a security context on every call, policy decisions and a signed audit log~\cite{hou2026smcp}.
+MCPShield models MCP as a transition system and adds signed tool attestation, taint tracking and a runtime automaton~\cite{acharya2026formal}.
+CaMeL separates a privileged LLM from a quarantined LLM and enforces policy on data flow at tool-call time~\cite{debenedetti2025camel}.
+The MCPS Internet-Draft~\cite{sharif2026mcps} wraps JSON-RPC in an envelope with agent passports, per-message ECDSA P-256 signatures and tool-definition signatures.
+
+MCPS adds nonce and timestamp replay protection with transcript binding against downgrade, and trust levels L0--L4~\cite{sharif2026mcps}.
+We check the handshake and message authentication of both tiers, and revocation, with ProVerif~\cite{blanchet2016proverif}.
+
+\emph{Provenance and admission.}
+ETDI signs versioned tool definitions and adds a policy engine~\cite{bhatt2025etdi}.
+A registry design combines Sigstore provenance, domain identity and integrity of capability updates~\cite{mas2026registry}.
+Attested admission checks a signed clearance for each server and denies tools by default~\cite{metere2026attested}.
+A prototype records hashes of tool schemas in a transparency log~\cite{anchor}.
+TMCP adds the FULL tier, a quorum-signed anchor and symbolic models.
+
+\emph{Ledger and decentralized identity for agents.}
+BlockA2A uses decentralized identifiers (DIDs), an audit ledger and smart contracts for agent interoperability~\cite{zou2025blocka2a}.
+AgentDID and a related study use identifiers and verifiable credentials for agents~\cite{xu2026agentdid,garzon2026didvc}.
+The credentials study~\cite{garzon2026didvc} finds limits when the LLM alone controls the security steps.
+TMCP keeps its checks deterministic, keeps the ledger off the hot path and holds only three record types.
+
+\subsection{Transparency Logs and Ledgers}
+A transparency log is an append-only Merkle tree.
+One operator signs its tree head.
+Clients check inclusion proofs~\cite{rfc6962,rfc9162}.
+Certificate Transparency~\cite{laurie2014ct} and Sigstore~\cite{newman2022sigstore} use this design.
+A single operator can show different trees to different clients.
+Clients detect this only if they compare tree heads (gossip) or trust witnesses that check consistency and cosign the head.
+
+A permissioned Byzantine fault-tolerant (BFT) ledger~\cite{castro1999pbft,buchman2018tendermint} uses $N = 3f+1$ validators.
+TMCP takes only its quorum rule: a block is final with $2f+1$ validator signatures.
+This removes the single log operator, but not the certificate issuer, and it adds latency.
+
+Witness cosigning makes many witnesses sign each log head~\cite{syta2016cosi}.
+Catena anchors a log in Bitcoin against forks~\cite{tomescu2017catena}.
+CONIKS clients detect equivocation when they compare signed roots~\cite{melara2015coniks}.
+CHAINIAC logs software releases on collectively signed skipchains~\cite{nikitin2017chainiac}. IKP uses a blockchain to respond to unauthorized TLS certificates~\cite{matsumoto2017ikp}.
+
+BFT forensics identifies malicious replicas after a safety violation~\cite{sheng2021forensics}.
+TMCP evidence also names double signers.
+The TMCP anchor is a quorum-signed log of this family, applied to MCP tool records and revocations.
+
+\subsection{Position of TMCP}
+The LITE tier follows AttestMCP and the FULL tier follows SMCP.
+Both tiers add tool-record pins, and FULL adds the MCPShield taint check.
+Unlike MCPS, TMCP uses a MAC session after one signed handshake.
+In FULL it adds delegation, context, policy, taint and audit, and we give mutation-checked symbolic models of both tiers.

@@ -1,0 +1,10 @@
+\section{Conclusion}\label{sec:conclusion}
+TMCP's FULL tier blocks or flags every scripted mechanism-level attack in our suite except semantic poisoning by a registered publisher.
+LITE leaves agent impersonation (A11) open and does not cover audit tampering (A9) or delegation misuse (A10).
+The ledger keeps registrations, revocations and audit roots off the hot path.
+With at most $f$ faulty validators the quorum prevents two conflicting final headers, but with $f+1$ double signers a client with both detects the equivocation.
+
+A stateful transparency log detects a split view only if one client receives both signed tree heads of the same size.
+Each ProVerif query fails in some mutant.
+The ledger helps with neutrality and names double signers, but does not help with per-message security.
+Future work: multi-hop delegation, a view change and consent-prompt user studies.

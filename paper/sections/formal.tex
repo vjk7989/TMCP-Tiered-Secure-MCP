@@ -1,0 +1,135 @@
+\section{Formal Verification}\label{sec:formal}
+We check the protocol with ProVerif~\cite{blanchet2016proverif}.
+We write three symbolic models: LITE, FULL and revocation.
+Each model uses the Dolev-Yao attacker.
+This attacker owns the network and runs an unbounded number of sessions.
+It also holds the keys of compromised parties.
+
+In LITE, the attacker holds other servers.
+In FULL, it holds another server, another agent and another user.
+In the revocation model, the attacker holds one of four validators.
+Table~\ref{tab:proofs} lists the queries.
+
+The models use these primitives.
+Ed25519 is a signature with a verify rule.
+HKDF is two one-way functions, one for each direction.
+X25519 is $\mathit{exp}(\mathit{exp}(g,x),y)=\mathit{exp}(\mathit{exp}(g,y),x)$.
+HMAC and SHA-256 are one-way functions.
+Each secrecy test encrypts a private value with the session key, and a decryption rule lets the attacker open it when it knows the key.
+
+\begin{table}[t]
+\centering
+\caption{ProVerif queries. Every query is true. The 22 queries form 15 rows. The last column counts the targeted mutants of the group. s$\to$c: server to client. c$\to$s: client to server.}
+\label{tab:proofs}
+\footnotesize
+\renewcommand{\arraystretch}{0.9}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Model & Property & Result & Mutants \\
+\midrule
+LITE & key secrecy & true & 4 \\
+LITE & injective auth s$\to$c & true & 2 \\
+LITE & auth c$\to$s (honest client) & true & 2 \\
+LITE & sampling origin & true & 3 \\
+LITE & tier/offer agreement & true & 5 \\
+\midrule
+FULL & key secrecy & true & 2 \\
+FULL & injective server auth at client & true & 4 \\
+FULL & injective auth c$\to$s & true & 2 \\
+FULL & context binding & true & 2 \\
+FULL & injective s$\to$c response auth & true & 2 \\
+FULL & agent binding at the server & true & 2 \\
+FULL & delegation (fixed and free agent) & true & 3 \\
+\midrule
+Revocation & quorum soundness & true & 6 \\
+Revocation & revoked $\Rightarrow$ not accepted & true & 1 \\
+Revocation & reject $\Rightarrow$ real revocation & true & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Mutation testing}
+LITE has 7 queries, FULL has 10 and revocation has 5.
+A proof is worthless when its query is vacuous.
+So we mutate each model.
+Each mutant removes one mechanism, for example a MAC check or a certificate check.
+A good query must become false in the mutant that removes its mechanism.
+This check exposed four weak queries during this work.
+
+A secrecy query had no decryption rule, so it stayed true when the key leaked.
+An origin query had an escape disjunct, so a client that did not check the origin still passed.
+A delegation query named one fixed agent, so it never tested the agent field.
+The revocation queries did not mention acceptance, so a client that accepted every server passed.
+
+We added a decryption rule to the secrecy test.
+We added stronger queries next to the weak ones: origin equals the server, delegation with a free agent, and revoked implies not accepted.
+The weak forms stay in the models and in the counts.
+LITE has 16 mutants, FULL has 17 and revocation has 8.
+All 41 mutants falsify their targeted query.
+
+Five further FULL mutants leave every query true and we do not count them.
+Three remove the key derivation binding, the context MAC binding or the $\mathit{sig}_c$ transcript binding.
+Two remove the server certificate, or the user certificate and the delegation, from the digest.
+These bindings are defence in depth or artefacts of the model.
+
+\subsection{Findings}
+FULL binds the context hash twice, with $\mathit{sig}_c$ and with the MAC.
+Either one keeps context binding.
+FULL still needs the signature $\mathit{sig}_c$ for client-to-server authentication.
+
+FULL has one transcript $T$.
+It includes a digest of the agent certificate, the user certificate, the delegation and the server certificate.
+Without the agent certificate in this digest, a relay agent can forward an honest hello under its own agent certificate.
+The server then accepts the wrong agent.
+The agent binding query at the server catches this attack.
+It becomes false in the mutant that drops the agent certificate from the digest.
+
+The mutant that drops the whole digest also falsifies the server authentication query at the client.
+Only the agent certificate part has a symbolic witness.
+The server certificate part is redundant, because the model merges the capability certificate and the server identity.
+The user certificate and delegation part is redundant, because $\mathit{sig}_c$ signs a context that carries the user and the hash of the delegation.
+
+In LITE, the $\mathit{sid}$ in every MAC and the transcript hash in the key derivation each keep all queries true alone.
+Each one is defence in depth for the other.
+The mutant that removes both falsifies client-to-server authentication.
+We claim the key derivation binding only as a computational safeguard.
+
+\subsection{Limits}
+The models abstract replay protection: each session and direction has one receiver, with no nonce cache and no time window.
+The injective queries exclude a replay into another session.
+Replay inside one session is not a ProVerif claim. Rust tests cover it.
+
+The LITE server authenticates client-to-server messages only from honest clients, because the client is anonymous.
+This query is a correspondence and not an injective one.
+
+We do not model expiry.
+LITE and FULL do not model certificate revocation.
+The revocation model covers it.
+
+The tier/offer agreement query states that the client finishes only with the tier and offer list that the honest server chose and received.
+The tier choice is an abstract function.
+It does not model the fallback to a legacy peer without TMCP.
+We do not model tier pinning.
+
+The models do not cover the separation of LITE and FULL transcripts under one server key. Rust tests cover it.
+
+We prove revocation for one client and one revocation.
+The model client does not check the issuer signature.
+The property rests on the validator quorum and the issuer key.
+The revoked-implies-not-accepted query checks only the client's own comparison.
+Quorum soundness is the property that matters for revocation.
+
+The model assumes that the client receives the light proof.
+It does not model liveness or an attacker that withholds proofs.
+It does not model one vote for each height, or forks.
+
+The base model proves quorum 3 with one compromised validator.
+A quorum that is not larger than the number of compromised validators fails.
+The mutants with quorum 1 and with three compromised validators falsify quorum soundness.
+The quorum of $2f+1$ matters for fork safety, and the Rust tests cover it.
+The models do not cover Merkle paths and the transaction root.
+
+The FULL model uses one term for the capability certificate and the server identity, although the code has two objects with equal keys.
+Its transcript omits the other LITE hello fields, the tier and the tool records.
+The models also do not cover the capability subset, tool records and pins, policy and taint, which Rust tests cover, or multi-hop delegation.

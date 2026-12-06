@@ -1,0 +1,126 @@
+\section{Protocol Design}\label{sec:design}
+\subsection{Overview}
+TMCP adds one \texttt{tmcp} object to each MCP JSON-RPC message.
+The object holds the version, the tier, the direction, the session identifier, a timestamp, a nonce and a MAC.
+A legacy peer ignores the object, so the LITE tier is backward compatible.
+The FULL tier is the LITE tier plus identity, a security context, policy, taint labels and audit.
+The ledger or transparency log stores data that is not on the hot path.
+Section~\ref{sec:ledger} gives the details of the anchor.
+
+\subsection{Records and Encodings}
+TMCP signs a canonical JSON form of each record.
+TMCP sorts keys by code point order.
+The output is compact, and numbers in signed fields are integers.
+Signed fields contain no floating-point numbers.
+Signatures use Ed25519~\cite{rfc8032}, and MACs use HMAC-SHA256~\cite{rfc2104}.
+Key exchange uses ephemeral X25519~\cite{rfc7748}, and HKDF-SHA256~\cite{rfc5869} derives the session keys.
+
+Each signed body carries a type tag, for example \texttt{tmcp1/tool}.
+This tag separates the domains of the signatures.
+An identity code is the first 16 bytes of the SHA-256 hash of a public key.
+This code is self-certifying.
+A capability certificate, an identity certificate and a tool record must all match the code of their key.
+
+The capability certificate lists the capabilities of a server.
+An issuer in the client trust store signs it.
+The tool record binds a tool name and version to the hash of its definition.
+It also states the output level and the risk of the tool.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/handshake.pdf}
+\caption{TMCP handshake. FULL adds the identity fields and the final message.}
+\label{fig:handshake}
+\end{figure*}
+
+\subsection{LITE Tier}
+Figure~\ref{fig:handshake} shows the handshake.
+The client sends the tiers it offers, a nonce and an ephemeral key.
+The server answers with its capability certificate, its tool records, the chosen tier, a nonce and its ephemeral key.
+The server signs a hash of the full transcript.
+The client checks that the certificate chains to a trusted issuer, has an expiry time in the future and is not revoked.
+The client checks that the capabilities are in the certificate, that the signature is valid, and that every tool record is valid.
+
+The client also checks that the tier is not below the pinned tier of the server.
+Then both sides derive keys with HKDF from the X25519 shared secret, with the two nonces as salt.
+The direction label and the transcript hash are the HKDF context, in both tiers.
+This gives one key for each direction.
+The ephemeral exchange aims at forward secrecy, but our models do not check it.
+The session identifier comes from the transcript hash.
+
+Each message carries a MAC over its canonical form.
+The receiver rejects a message with a wrong MAC or session identifier.
+It rejects a timestamp that is more than 30 seconds from the highest local clock value seen in the session.
+It rejects a nonce that is already in the window of the session.
+The window holds at most 1000 live nonces, and the receiver rejects a new nonce when the window is full.
+A nonce stays in the window until its timestamp is more than 30 seconds behind the highest clock value.
+
+A session ends at the expiry of the capability certificate.
+The sender and the receiver check this first, so an expired message does not enter the nonce window.
+A revocation does not end a live session.
+A sampling request carries the origin server, and the client rejects an origin that differs from the session server.
+The client works in one of three modes: permissive, prompt or strict.
+Strict mode rejects a server without a certificate.
+
+A tier pin stops a downgrade, and a tool pin stops a rug pull.
+The client stores the highest tier seen for each server.
+A lower tier or a legacy reply for a pinned server is a downgrade.
+Strict and prompt modes reject it, and permissive mode warns.
+
+The client keeps the tool records of its latest handshake with each server.
+A tool must match the record of the same name, in every mode, and a record that matches is the first pin of the tool.
+The client rejects a tool with no record in strict mode.
+In prompt mode it asks the user, and in permissive mode it pins the tool on first use.
+If the definition hash differs from the pin, permissive mode warns, prompt mode asks and strict mode rejects.
+
+In strict mode, the update path is a registration on the anchor.
+The ledger client and the transparency log client check the rollback rule.
+They pass each accepted registration of a server that is not revoked to a callback of the host.
+The crates do not connect this callback to the pin store.
+
+In the LITE tier, the host labels each result with its server.
+A call to another server with that data goes to a user prompt.
+
+\subsection{FULL Tier}
+The FULL tier adds identity certificates for the user, the agent and the server.
+It adds a one-hop delegation token from the user to the agent.
+The token names the tools in its scope and has an expiry time.
+
+The client sends a final message with the security context and a signature of the agent.
+This signature covers the transcript hash and the hash of the security context.
+The transcript hash also covers the agent certificate, the user certificate, the delegation and the server identity.
+Hence, if a second agent forwards the hello of an honest agent with its own certificates, the honest client rejects the server signature.
+The security context holds the session, the user, the agent, the delegation hashes and the risk.
+The server checks the identity certificates, the delegation token (expiry) and the signature of the agent.
+
+Every later message carries the hash of this context as a field under the MAC.
+The MAC prevents a change of the context by a third party.
+The receiver also rejects a message whose context hash differs from the hash of the security context.
+The receiver checks the context hash before it records the nonce, so a wrong context uses no nonce.
+
+A FULL session ends at the earliest expiry of the capability certificate, the server identity, the agent certificate, the user certificate and the delegation token.
+The server allows a call only if the tool name is in the scope of the token.
+The match is exact, and the name \texttt{*} is an ordinary name.
+
+A policy decision point (PDP) evaluates each call.
+A rule allows or denies a tool for an agent, a user or a risk level.
+If no rule matches, the result is deny, and any deny rule wins.
+Allow rules add obligations, such as audit or user confirmation.
+
+Two policy enforcement points (PEP) share one PDP.
+The server PEP controls access.
+The host PEP checks taint before a call to another server.
+A taint label holds the origin and a level.
+The level comes from the signed tool record.
+
+The FULL server writes a signed audit log.
+Each entry holds the hash of the previous entry, so a change breaks the chain.
+Every batch of entries yields a Merkle root, and the root goes to the anchor.
+
+\subsection{Design Rationale}
+A MAC on each message keeps the cost of the hot path low.
+Signatures appear only in handshakes, certificates, records, votes and audit entries.
+In FULL, the server signs its audit entries with a logger key, so a signed entry is attributable to that key.
+The log records each denial and each rejected call, and an allowed call only when the policy asks for audit.
+Canonical JSON gives one byte string for each record, so every implementation of this form can sign and hash the same bytes for equal values.
+Because an identity code binds a certificate to its key, a revocation of the code covers every certificate for that key.

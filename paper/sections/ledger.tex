@@ -1,0 +1,87 @@
+\section{Quorum-Signed Ledger}\label{sec:ledger}
+\subsection{Content of the Anchor}
+The anchor holds only three kinds of transaction.
+\emph{RegisterTool} records a tool record.
+\emph{Revoke} removes trust from a subject.
+\emph{AnchorAudit} stores the Merkle root of a batch of audit entries.
+The anchor holds no per-call data, no tokens and no smart contracts.
+
+A message never waits for a block.
+Clients learn about a block later and apply it from that height.
+
+\subsection{Chain}
+The anchor is a quorum-signed log: a block is final when $2f+1$ of a fixed set of $N = 3f+1$ validators cosign it.
+The quorum rule, $2f+1$ of $N$, comes from BFT consensus.
+The design has no key rotation, and it fixes the validator keys at genesis.
+Genesis rejects any other $N$ and any duplicate key.
+The first header holds the hash of the canonical list of validator keys as its previous hash.
+With $N = 3f+1$, any two quorums of $2f+1$ validators share at least one honest validator.
+
+The proposer for a height is the validator with index $\text{height} \bmod N$.
+Each block has a header with the height, the previous hash, a time, the proposer and the Merkle root of its transactions.
+The header hash includes a type tag.
+An honest validator signs at most one header for each height.
+It signs only after it checks the previous hash, the Merkle root and the signature of every transaction.
+
+Each vote is a typed signature over the header.
+A block is final with $2f+1$ distinct valid votes.
+The design gives safety only and has no view change.
+A faulty proposer stalls its height.
+Proposals carry no signature, so any party that splits the honest votes also stalls the height.
+
+\subsection{Light Proof and Client}
+A light proof holds a final header, its votes, one transaction and a Merkle path.
+The client checks the proof against the genesis validator set.
+It checks the quorum and the path.
+It does not check the link between two headers.
+Its safety needs at most $f$ Byzantine validators.
+With $f+1$ Byzantine validators, two conflicting headers can both reach a quorum, and a test builds two conflicting final headers with $f+1$ double signers.
+
+The client also checks the role key: the issuer signs a Revoke, the server signs a RegisterTool, and the logger signs an AnchorAudit.
+One issuer key alone signs a Revoke, with no threshold, so each issuer stays a single point of trust for revocation.
+
+The client applies a Revoke to its trust store.
+It applies a Revoke at any height, once the header is final, the block includes the transaction and the signature is valid.
+It applies a RegisterTool to its tool pins.
+It refuses a tool definition that returns after the client replaced it.
+A RegisterTool or AnchorAudit below the processed height is stale.
+
+The client keeps the header hash of each height that it accepted.
+A second final header for the same height is an equivocation.
+The client rejects it and names the validators that signed both headers.
+Its evidence holds both headers and their valid votes, so a third party checks it with the genesis keys.
+The client keeps the first evidence and returns it for every later proof.
+
+The client also requires that the anchors of one audit log are contiguous.
+The first anchor of a log can start at any sequence number, and the client accepts an exact repeat.
+
+\subsection{Transparency Log Baseline}
+We compare the anchor with a transparency log that follows the design of RFC~6962~\cite{rfc6962}.
+One operator signs a tree head.
+Clients check inclusion proofs against this head.
+The log client keeps the latest tree head that it accepted.
+A newer head needs an RFC~9162 consistency proof~\cite{rfc9162}.
+
+Two heads of the same size with different roots, both signed by the operator, are transferable evidence of a split view.
+The log client rejects a bad consistency proof without attribution, because the proof is unsigned.
+The log client rejects a smaller head, and it rejects a split view at another size without evidence.
+The baseline does not protect two isolated clients, which is the same limit as for the ledger client with $f+1$ double signers.
+Gossip of tree heads between clients closes part of this gap.
+
+For the ledger, with at most $f$ faulty validators, quorum intersection prevents a split view.
+With $f+1$ or more double signers, a client that sees both headers detects the split and names the signers.
+Section~\ref{sec:eval} tests this case.
+
+\subsection{Why a Ledger}
+A transparency log gives the same tamper evidence when all parties trust one operator.
+A quorum-signed log helps when vendors do not trust one operator, because it is a neutral anchor.
+When $f$ is positive, no single validator can change a final record or make two conflicting headers final.
+A proposer can delay a transaction if the proposer omits the transaction from its block.
+A client that receives both headers names the validators that sign two headers at one height.
+The ledger does not identify other faults, such as a proposer that stalls.
+
+The ledger adds no value on the hot path, because per-message checks use MACs and need no block.
+A block needs a round of votes, so a revocation takes effect only after the block is final.
+A revocation does not end a live session, because the session ends at its expiry.
+The ledger does not reduce latency or raise throughput.
+Section~\ref{sec:eval} measures these costs.

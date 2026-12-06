@@ -1,0 +1,50 @@
+\section{Introduction}\label{sec:intro}
+The Model Context Protocol (MCP)~\cite{mcpspec} connects large language model (LLM) agents to external tools and data.
+A host application runs the agent and talks to many MCP servers.
+Each server describes its tools in natural language, and the model reads this text.
+This design makes MCP easy to extend, and it gives an attacker many places to act.
+
+Recent studies list the attacks.
+A server can poison a tool description~\cite{huang2026threat}.
+A server can change a tool after the user approves it (a rug pull)~\cite{acharya2026formal}.
+A server can inject instructions through the sampling feature~\cite{maloyan2026breaking}.
+One server can make the host leak data to a second server~\cite{maloyan2026breaking}.
+An attacker can also replay old messages.
+
+Defence placement studies show that the host, the transport and the package registry remain under-defended~\cite{rostamzadeh2026mcpdpt}.
+
+Measurement studies show that the problem is real.
+Of 8,900 multi-version servers in the public registry, 51.1\,\% changed their advertised description, packages or endpoints~\cite{kraishan2026drift}.
+In the same set, 40.6\,\% made at least one silent change of meaning~\cite{kraishan2026drift}.
+A study of six registries finds vulnerable servers and weak registry checks~\cite{li2026firstlook}.
+
+Related proposals fall into three groups.
+One group fixes the protocol.
+AttestMCP adds signed capabilities and message authentication to the protocol~\cite{maloyan2026breaking}.
+It has no agent or user identity and no delegation, and it is not formally verified.
+
+SMCP gives identity, mutual authentication, a security context, policy and audit~\cite{hou2026smcp}.
+It is a design without measurements, and it has no taint tracking.
+MCPShield gives capability access control, signed tool attestation, taint tracking and a runtime monitor~\cite{acharya2026formal}.
+It names 23 attack vectors in 7 categories, but it is analytical and not implemented~\cite{acharya2026formal}.
+The MCPS Internet-Draft~\cite{sharif2026mcps} proposes per-message ECDSA signatures, tool signatures and trust levels L0--L4.
+
+A second group signs tools and records provenance.
+ETDI signs versioned tool definitions~\cite{bhatt2025etdi}.
+A registry blueprint adds Sigstore provenance and integrity of capability updates against rug pull, replay and downgrade~\cite{mas2026registry}.
+A third group gives agents an identity on a ledger~\cite{zou2025blocka2a,garzon2026didvc}.
+Other work uses decentralized identifiers and credentials for agents~\cite{xu2026agentdid}.
+To our knowledge, no MCP security proposal measures a quorum-signed log against a transparency log as the trust anchor.
+
+TMCP addresses this gap. It is a tiered secure MCP.
+We do not claim to be first to sign tool definitions, to log tool provenance or to put agent identity on a ledger.
+We also do not claim to be first to authenticate each message or to bind the transcript against downgrade.
+We make four contributions.
+\begin{enumerate}
+\item TMCP has a LITE tier and a FULL tier in one wire format. A legacy peer ignores the added \texttt{tmcp} object, so LITE interoperates with plain MCP in permissive mode. Prompt mode asks the user.
+For a pinned server, strict and prompt modes reject a legacy reply.
+\item We measure a quorum-signed log against a stateful transparency log as the trust anchor. The anchor stays off the hot path. With at most $f$ faulty validators the quorum prevents two conflicting final headers. A stateful single-operator log only detects a split view, and only when one client sees both views.
+\item We give ProVerif models for LITE, FULL and revocation, checked with mutation testing. To our knowledge, these are the first machine-checked symbolic (Dolev-Yao) models of MCP security extensions.
+\item We provide a Rust reference implementation and a deterministic attack suite.
+\end{enumerate}
+Section~\ref{sec:eval} reports the measured results.

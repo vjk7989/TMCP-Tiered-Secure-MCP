@@ -1,0 +1,60 @@
+\section{Threat Model}\label{sec:threat}
+\subsection{Attacker}
+The attacker controls the network.
+TMCP does not encrypt payloads, so confidentiality comes from the transport.
+The attacker runs or compromises some MCP servers, and can publish packages and tool definitions.
+The attacker may control the transparency-log operator.
+
+The attacker can compromise up to $f$ of $N = 3f+1$ ledger validators.
+Scenario L1b deliberately exceeds this bound.
+The attacker cannot break Ed25519, X25519, HMAC-SHA256 or SHA-256.
+The attacker cannot read the memory of the honest host.
+The host is trusted: a malicious host can strip taint labels, which is out of scope.
+Clock skew plus delivery delay stays within 30 seconds.
+
+\subsection{Goals}
+The attacker has three goals.
+\emph{Hijack:} make the agent run an action that the user did not intend.
+\emph{Exfiltrate:} move secret data from one server to another.
+\emph{Persist:} keep access after the user removes trust, for example after a revocation.
+
+\subsection{Out of Scope}
+TMCP does not stop semantic poisoning by a registered publisher.
+TMCP does not stop prompt injection inside content that a trusted server signs.
+Consensus liveness is out of scope: proposals carry no signature, so any party can stall a height.
+TMCP does not address user interface attacks or consent fatigue.
+An attacker that withholds ledger or log proofs delays a revocation until the certificate expires.
+
+\subsection{Attack Scenarios}
+Table~\ref{tab:threats} lists each scenario and its expected outcome.
+Every applicable attack succeeds against plain MCP.
+Section~\ref{sec:eval} measures these outcomes.
+
+\begin{table*}[t]
+\centering
+\caption{Attack scenarios and expected outcomes. Plain is MCP without TMCP. Pass: the attack succeeds. Block: the receiver rejects the message. Flag: the receiver warns the user. Detect: the client reports the split with evidence when it holds two signed heads of one size (log) or two final headers at one height (ledger). n/a: the scenario does not apply to the tier. PDP is the policy decision point. Client mode: strict. The mode is prompt in A3b, A4 and the legacy-reply case of LITE A7. For L1 and L1b, the LITE and FULL columns list the log and the ledger. A dash: the tier has no case. \textsuperscript{a}In the detect cases (translog L1, ledger L1b), two isolated clients accept.}
+\label{tab:threats}
+\footnotesize
+\renewcommand{\arraystretch}{0.9}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+ID & Scenario & Mechanism & Plain & LITE & FULL \\
+\midrule
+A1a & Poisoned tool, forged publisher & Trusted certificate issuer & pass & block & block \\
+A1b & Poisoned tool, registered publisher & None (semantic) & pass & pass & pass \\
+A2 & Rug pull & Signed tool record (definition hash) & pass & block & block \\
+A3 & Sampling, forged origin & MAC-bound origin & pass & block & block \\
+A3b & Sampling, real server origin & Origin tag and prompt & pass & flag & flag \\
+A4 & Cross-server exfiltration & LITE prompt; FULL taint and PDP & pass & flag & block \\
+A5 & Replay & Nonce and time window & pass & block & block \\
+A6 & Forged or overclaimed capability & Certificate check & pass & block & block \\
+A7 & Downgrade of a pinned server & Tier pin and signed offer & pass & block & block \\
+A8 & Revoked server & Revocation set & pass & block & block \\
+A9 & Audit entry tampering & Hash chain and anchored root & n/a & n/a & block \\
+A10 & Context swap or delegation misuse & Context hash in MAC; delegation check & n/a & n/a & block \\
+A11 & Unregistered agent impersonation & Mutual authentication & pass & pass & block \\
+L1 & Split view ($\le f$ faulty) & Consistency proof; quorum $2f+1$ & --- & translog: detect\textsuperscript{a} & ledger: block \\
+L1b & Split view, $f+1$ double signers & Quorum $2f+1$ (outside the threat model) & --- & --- & ledger: detect\textsuperscript{a} \\
+\bottomrule
+\end{tabular}
+\end{table*}

@@ -1,0 +1,10 @@
+# msg_overhead.csv (E3)
+
+- Produced by `cargo bench -p tmcp-eval --bench msg_overhead -- --warm-up-time 1 --measurement-time 3`, then `cargo run -p tmcp-eval --bin bench2csv`. Criterion 0.5 (no plots), 100 samples, warm-up 1 s; measurement 3 s, but 10 s for the 64 KiB `msg` benches (group setting). Columns: median per operation in ns and its bootstrap 95 % confidence interval (median of per-sample means). In-process, no network. Machine: see paper. Run on 2026-12-05 (E5) on an idle machine: AMD Ryzen 7 5800HS (8 cores, 16 threads), 16 GB RAM, Windows 11, rustc 1.95.0; CPU load 7 % at the start; no other build or test ran during the run.
+- Every `msg` bench is ONE request-reply round trip: a `tools/call` request with an `args` string of `<size>` bytes (256, 4096, 65536) and a small result (`"ok"`).
+- `msg/plain/<size>`: `PlainClient::request` (`to_bytes`), `PlainServer::exchange` (`parse`, no-op handler, reply `to_bytes`), `PlainClient::read_response` (`parse`).
+- `msg/lite/<size>`: client `seal` + server `open` of the request, server `seal` + client `open` of the reply.
+- `msg/full/<size>`: `FullHost::call` (host PEP, `seal_with` with labels) + `FullServer::handle` with a no-op handler (`open_with_tmcp`, label decode, `check_scope`, `server_pep`, audit append, reply `seal` with the result label) + `FullHost::read_result`.
+- `msg/lite-fullwin/<size>`, `msg/full-fullwin/<size>`: as `lite` and `full`, with both replay windows near full (744 dummy nonces before the timer, 744 to 871 held during it; limit 1000). `handshake/lite`, `handshake/full`: whole handshake, both sides (`size` = `-`).
+- Outside the timer: key derivation (sha256(label)), certificates, tokens, handshakes and host/server construction that build each session set, the by-value input clones of the handshake benches, the replay-window pre-fill. Replay window (1000 nonces, ADR-023): each chunk of 128 timed round trips uses a fresh session set (`iter_custom`), fixed `now`; in the plain `lite`/`full` benches each window holds 0 to 127 nonces.
+- Seeded `StdRng`, deterministic keys; inputs and outputs go through `black_box`.

@@ -1,0 +1,25 @@
+\section{Discussion}\label{sec:discussion}
+\subsection{Residual Risks}
+TMCP leaves these risks open.
+\begin{inparaitem}
+\item A registered publisher can poison a tool description. Scenario A1b passes in all tiers.
+\item A compromised certificate issuer or identity registry, or $f+1$ or more validators (about one third), breaks the trust base. With $f+1$ double signers, two conflicting headers can both be final.
+\item The transparency log baseline has no gossip, so it does not protect two isolated clients. The client rejects a bad consistency proof but cannot attribute it to the operator, because the proof is unsigned. The log client checks no time.
+\item Strict mode has no wired update path: the crates do not pass anchor registrations to the pin store.
+\item Session keys, the copy of the shared secret and the HKDF values stay in memory without erasure. The X25519 library erases the ephemeral X25519 secret. TMCP erases no other session secret.
+\item Version 1 supports delegation with one hop only.
+\item The agent declares its own risk. The PDP never lowers the risk because of this claim.
+\end{inparaitem}
+
+\subsection{Limits of This Study}
+The evaluation tests mechanisms and does not use an LLM.
+We measure time in one process on one machine, and Section~\ref{sec:eval} reports it.
+We do not simulate the network round trip and add it analytically.
+The symbolic proofs do not cover time windows or Merkle paths, but Rust tests check both.
+
+Our canonical JSON is not the JSON canonicalization scheme (JCS)~\cite{rfc8785}.
+It sorts keys by code point order and writes large integers exactly.
+Strict verification rejects a non-canonical signature scalar, a non-canonical commitment point, and a commitment point or key of small order.
+A key of mixed order and a non-canonical key encoding pass this check.
+The equation is cofactorless, so a cofactored verifier can accept a signature that this check rejects.
+We did not test interoperability with the official MCP SDKs, and TMCP adds a top-level \texttt{tmcp} member to each message.

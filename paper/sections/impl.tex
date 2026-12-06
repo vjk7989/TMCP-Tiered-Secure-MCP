@@ -1,0 +1,25 @@
+\section{Implementation}\label{sec:impl}
+The reference implementation is a Rust workspace of four crates.
+Crate \texttt{tmcp-core} has no I/O.
+It holds the canonical encoding, the crypto wrappers, the certificates, the tool records and the delegation tokens.
+It also holds the replay window and an RFC~6962 Merkle tree with inclusion proofs~\cite{rfc6962}.
+No crate of the workspace contains unsafe code, and \texttt{tmcp-core} forbids it at compile time.
+
+Crate \texttt{tmcp-proto} holds the JSON-RPC layer, the plain MCP baseline, the LITE tier and the FULL tier.
+The FULL tier adds the policy decision point, the taint labels and the audit log.
+Crate \texttt{tmcp-ledger} holds the transactions, the blocks with a fixed validator set, the light-client proofs and the transparency-log baseline.
+Crate \texttt{tmcp-eval} holds the attack suite, the benchmarks and the writers of the CSV files that Section~\ref{sec:eval} uses.
+
+The crypto crates are ed25519-dalek 2.2.0, x25519-dalek 2.0.1, hmac 0.12.1 and sha2 0.10.9.
+% from Cargo.lock:ed25519-dalek 2.2.0; Cargo.lock:x25519-dalek 2.0.1; Cargo.lock:hmac 0.12.1; Cargo.lock:sha2 0.10.9
+The code implements HKDF-SHA256 on top of the \texttt{hmac} crate and does not use a separate HKDF crate.
+The benchmarks use Criterion 0.5.1.
+% from Cargo.lock:criterion 0.5.1
+A feature named \texttt{adversary} of \texttt{tmcp-proto} is off by default.
+It exposes \texttt{seal\_raw}, which MACs a caller-built message under the session key.
+It does not check the \texttt{tmcp} members of that message.
+It also exposes a getter for the context hash of the session.
+The attack suite uses them to model an adversary that holds the session key.
+Only \texttt{tmcp-eval} enables this feature.
+
+The ProVerif models are separate files (Section~\ref{sec:formal}).

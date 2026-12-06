@@ -1,0 +1,178 @@
+\section{Evaluation}\label{sec:eval}
+\subsection{Setup}
+All tests run in one process on one machine, with no network.
+The machine has an AMD Ryzen 7 5800HS CPU (8 cores, 16 threads) and 16 GB of RAM.
+It runs Windows 11 with rustc 1.95.0.
+The CPU load is 7\,\% at the start, and no other build or test runs during a run.
+% from msg_overhead.README.md:Machine
+We report the median.
+Each figure comes from a single benchmark session. We did not measure the variance between sessions.
+For per-message tests, the interval is the bootstrap 95\,\% confidence interval of Criterion.
+% from msg_overhead.README.md:95 %
+Ledger tests use a release build with 50 runs for each row, and report the median (p50).
+% from ledger.README.md:50 runs per row
+The tests do not simulate the network, and we assume, but do not measure, that finality over a network adds about two round-trip times, $2\cdot\mathrm{RTT}$.
+The hops are transaction to proposer, proposal to validators, votes to collector and final block to clients.
+The compute time in Figure~\ref{fig:ledger-eval} is a pessimistic estimate of the critical-path compute for this implementation.
+The votes run one after another on one thread.
+In a deployment they run in parallel, so only three of the $N+2$ transaction-root computations are on the critical path.
+The tests do not measure the time to serialize a message or to process it.
+% from ledger.README.md:Real-network finality is approximately 2 x RTT; ledger.README.md:N+2 times
+
+\pgfplotstableread[col sep=tab, header=false]{data/attacks.csv}\attackstab
+
+\pgfplotstableread[col sep=tab, header=false]{data/equivocation.csv}\equivtab
+
+\pgfplotstableread[col sep=comma]{data/msg_overhead.csv}\msgtab
+
+\pgfplotstableread[col sep=comma]{data/ledger.csv}\ledgertab
+
+\def\csvdropq"#1\relax{#1}
+
+\def\csvthree#1","#2","#3","#4\relax{\def\fielda{\csvdropq#1\relax}\def\fieldb{#2}\def\fieldc{#3}}
+
+\newcommand{\equivrow}[1]{\pgfplotstablegetelem{#1}{[index]0}\of\equivtab\expandafter\csvthree\pgfplotsretval","","","\relax}
+
+\subsection{Attacks}
+Every tested cell of Table~\ref{tab:threats} shows the measured outcome.
+The tested cells are thirty-five tier cells and the three L1 and L1b cells.
+The n/a and dash cells have no test.
+% from attacks.csv
+Plain MCP passes every scenario that applies to it.
+LITE blocks or flags every applicable scenario except A1b and A11.
+FULL blocks or flags every scenario except A1b.
+A1b is a poisoned description from a registered publisher, and no mechanism of TMCP judges text.
+LITE does not authenticate the client, so A11 passes in LITE.
+
+A3b is flagged and not blocked: the host asks the user.
+In LITE, A4 is flagged: the host asks the user, and the secret stays at A only because the scripted user denies.
+FULL blocks A4 by taint policy and does not ask.
+
+Scenario L1 shows a split view of the anchor to one client or to two isolated clients (Table~\ref{tab:l1}).
+With at most $f$ faulty validators, the ledger quorum blocks the split.
+The second header gets 2 of the $2f+1=3$ votes it needs, and both clients end in the same state.
+With $f+1$ double signers, the ledger only detects the split.
+This case is outside the threat model.
+Detection needs one client that sees both headers, and the evidence names validators 0 and 1.
+
+The stateful log reports a fork with evidence only to a client that holds two operator-signed heads of the same size.
+The client rejects a view of another size and gives no evidence.
+Two isolated clients accept with either anchor in the detect cases.
+% from equivocation.csv:"ledger"
+\begin{table}[t]
+\centering
+\caption{L1 outcomes by anchor and variant. Detected means the client reports the split with evidence. Passed means the split goes unnoticed. Blocked means the client rejects the second header as not final.}
+\label{tab:l1}
+\small
+\def\equivbody{}
+\foreach \i in {1,2,...,5}{%
+  \equivrow{\i}%
+  \xdef\equivbody{\equivbody\fielda&\fieldb&\fieldc\\}}
+\begin{tabular}{lll}
+\toprule
+Anchor & Variant & Outcome \\
+\midrule
+\equivbody
+\bottomrule
+\end{tabular}
+\end{table}
+These tests use scripted attackers, so they show that the mechanisms reject these scripted attacks and say nothing about LLM behaviour.
+
+\subsection{Per-Message Cost}
+Figure~\ref{fig:msg} shows the median time of one request-reply round trip, with the confidence interval.
+One round trip is in-process.
+It seals and opens the request and the reply.
+The request has an args string of the given size.
+Both sides serialize and parse JSON.
+FULL also runs the host and server policy checks and appends to the audit log.
+\begin{figure}[t]
+\centering
+\newcommand{\msgseries}[1]{%
+  \def\sdata{}%
+  \foreach \k in {0,1,2}{%
+    \pgfmathtruncatemacro\r{#1+\k}%
+    \pgfplotstablegetelem{\r}{size}\of\msgtab \let\sz\pgfplotsretval
+    \pgfplotstablegetelem{\r}{median_ns}\of\msgtab \let\md\pgfplotsretval
+    \pgfplotstablegetelem{\r}{ci_low_ns}\of\msgtab \let\lo\pgfplotsretval
+    \pgfplotstablegetelem{\r}{ci_high_ns}\of\msgtab \let\hi\pgfplotsretval
+    \pgfkeys{/pgf/fpu, /pgf/fpu/output format=fixed}%
+    \pgfmathsetmacro\yv{\md/1000}\pgfmathsetmacro\ep{(\hi-\md)/1000}\pgfmathsetmacro\em{(\md-\lo)/1000}%
+    \xdef\sdata{\sdata (\sz,\yv) += (0,\ep) -= (0,\em) }}%
+  \edef\tmp{\noexpand\addplot+ coordinates{\sdata};}\tmp}
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=4.6cm, xmode=log, ymode=log,
+  xtick={256,4096,65536}, xticklabels={256\,B,4\,KiB,64\,KiB},
+  minor tick num=0, xlabel={Message size}, ylabel={Median ($\mu$s)},
+  tick label style={font=\footnotesize}, legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west},
+  error bars/y dir=both, error bars/y explicit]
+\msgseries{0}
+\msgseries{3}
+\msgseries{6}
+\legend{Plain,LITE,FULL}
+\end{axis}
+\end{tikzpicture}
+\caption{Median time of one round trip. Error bars (95\,\% CI) are smaller than the marks.}
+\label{fig:msg}
+\end{figure}
+At 256\,B, the median is 6.2\,$\mu$s in plain, 23.3\,$\mu$s in LITE and 66.1\,$\mu$s in FULL.
+% from msg_overhead.csv:msg/plain/256; msg_overhead.csv:msg/lite/256; msg_overhead.csv:msg/full/256; msg_overhead.README.md:95 %
+At 64\,KiB, the medians are 111.5\,$\mu$s, 238.6\,$\mu$s and 266.9\,$\mu$s.
+% from msg_overhead.csv:msg/plain/65536; msg_overhead.csv:msg/lite/65536; msg_overhead.csv:msg/full/65536
+Each replay window holds 744 to 871 of the 1000 nonces.
+Then the median at 256\,B is 25.3\,$\mu$s in LITE and 68.7\,$\mu$s in FULL.
+At 64\,KiB it is 238.5\,$\mu$s (LITE) and 309.7\,$\mu$s (FULL).
+% from msg_overhead.csv:msg/lite-fullwin/256; msg_overhead.csv:msg/full-fullwin/256; msg_overhead.csv:msg/lite-fullwin/65536; msg_overhead.csv:msg/full-fullwin/65536; msg_overhead.README.md:744 to 871
+One handshake, both sides, costs a median of 319.9\,$\mu$s (LITE) and 625.1\,$\mu$s (FULL), and a session pays it once.
+% from msg_overhead.csv:handshake/lite; msg_overhead.csv:handshake/full
+
+\subsection{Ledger and Transparency Log}
+Figure~\ref{fig:ledger-eval} shows the p50 time to commit one batch of Revoke transactions.
+The figure shows $N=4$ and $N=13$ validators for the ledger.
+$N=7$ and $N=10$ lie between these curves.
+% from ledger.csv:ledger,4,1000; ledger.csv:ledger,13,1000; ledger.csv:ledger,7,1000; ledger.csv:ledger,10,1000
+The transparency log has one operator.
+Both timed regions cover the write side, from signed transactions to a committed, signed head.
+The tests time client ingest separately.
+The ledger time covers the proposal, the votes of all $N$ validators, the finality check and the append.
+The log time covers one signature check, one canonical encoding and one append for each transaction, then the Merkle root and the tree-head signature.
+% from ledger.README.md:Timed region
+\begin{figure}[t]
+\centering
+\newcommand{\ledgerseries}[1]{%
+  \def\sdata{}%
+  \foreach \k in {0,1,2,3}{%
+    \pgfmathtruncatemacro\r{#1+\k}%
+    \pgfplotstablegetelem{\r}{batch}\of\ledgertab \let\bt\pgfplotsretval
+    \pgfplotstablegetelem{\r}{p50_us}\of\ledgertab \let\pv\pgfplotsretval
+    \xdef\sdata{\sdata (\bt,\pv) }}%
+  \edef\tmp{\noexpand\addplot+ coordinates{\sdata};}\tmp}
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=4.6cm, xmode=log, ymode=log,
+  xtick={1,10,100,1000}, xticklabels={1,10,100,1000}, minor tick num=0,
+  xlabel={Batch size (transactions)}, ylabel={p50 ($\mu$s)},
+  tick label style={font=\footnotesize}, legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west}]
+\ledgerseries{0}
+\ledgerseries{12}
+\ledgerseries{16}
+\legend{Ledger $N=4$,Ledger $N=13$,Translog}
+\end{axis}
+\end{tikzpicture}
+\caption{Median time to commit a batch. In-process, no network.}
+\label{fig:ledger-eval}
+\end{figure}
+We divide the batch size by the p50 time on one thread, so tx/s is a single-thread compute rate, not a system throughput.
+With a batch of 1000, this gives 3967 tx/s for the ledger with 4 validators and 1457 tx/s with 13 validators.
+For the transparency log, it gives 22\,519 tx/s.
+% from ledger.csv:ledger,4,1000; ledger.csv:ledger,13,1000; ledger.csv:translog,1,1000
+With a batch of 1, the p50 times are 679\,$\mu$s, 2180\,$\mu$s and 60\,$\mu$s.
+% from ledger.csv:ledger,4,1; ledger.csv:ledger,13,1; ledger.csv:translog,1,1
+The ledger path checks each transaction signature once for each validator vote and once more at append.
+The transparency log checks it once.
+% from ledger.README.md:N+1 times
+A client ingests one entry of a batch of 1 in 231\,$\mu$s (ledger, $N=4$), 656\,$\mu$s (ledger, $N=13$) and 90\,$\mu$s (log).
+% from ledger.csv:ledger,4,1; ledger.csv:ledger,13,1; ledger.csv:translog,1,1
+The test gives the proof to the fresh ledger client as a parsed structure.
+The client checks the $N$ vote signatures, the inclusion path and the transaction signature.
+The log client already holds a head.
+It checks one tree-head signature, a consistency proof, the inclusion path, the JSON leaf with its canonical encoding and the transaction signature.
+These times are an upper bound on the cost of the quorum in this implementation.

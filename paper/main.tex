@@ -1,0 +1,73 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{fontspec}
+\setmainfont{texgyretermes-regular.otf}[BoldFont=texgyretermes-bold.otf,ItalicFont=texgyretermes-italic.otf,BoldItalicFont=texgyretermes-bolditalic.otf]
+\setmonofont{texgyrecursor-regular.otf}[BoldFont=texgyrecursor-bold.otf,ItalicFont=texgyrecursor-italic.otf,BoldItalicFont=texgyrecursor-bolditalic.otf,Scale=MatchLowercase]
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{paralist}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{pgfplotstable}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdfauthor={}, pdftitle={TMCP: A Tiered Secure Model Context Protocol with a Quorum-Signed Ledger for Off-Path Trust}}
+
+\begin{document}
+
+\title{TMCP: A Tiered Secure Model Context Protocol with a Quorum-Signed Ledger for Off-Path Trust}
+
+\ifdefined\named
+\author{\IEEEauthorblockN{Tadepalli Vijaya Krishna}
+\IEEEauthorblockA{Buckleson\\
+www.buckleson.com\\
+vijay@buckleson.com}}
+\else
+\author{\IEEEauthorblockN{Anonymous Author(s)}}
+\fi
+
+\maketitle
+
+\begin{abstract}
+Model Context Protocol (MCP) messages carry no message-level authentication, MCP binds no agent identity to messages, and it pins no tools.
+TMCP has two tiers in one wire format.
+LITE adds capability certificates, signed tool records, per-message MACs with nonces and origin tags, and tier pinning.
+FULL adds user, agent and server identity, one-hop delegation, a MAC-bound security context, a default-deny policy point, taint checks and a signed audit log.
+Registrations, revocations and audit roots go to an off-path quorum-signed ledger.
+We compare it with a stateful single-operator transparency log.
+
+With at most $f$ of $N=3f+1$ validators faulty, the quorum prevents a split view.
+The log, and the ledger with $f+1$ double signers, only detect a split view.
+Detection needs one client to receive two signed heads of the same log size or ledger height.
+In one process on one thread, with no network, the median commit of one transaction takes 679\,$\mu$s with four validators.
+The log takes 60\,$\mu$s.
+
+ProVerif models of both tiers and revocation satisfy all 22 queries.
+Each of 41 targeted mutants falsifies its query.
+In our scripted attack suite, FULL blocks or flags every mechanism-level attack except semantic poisoning by a registered publisher.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Model Context Protocol, AI agent security, protocol design, formal verification, quorum-signed ledger, transparency logs
+\end{IEEEkeywords}
+
+\input{sections/intro}
+\input{sections/background}
+\input{sections/threat}
+\input{sections/design}
+\input{sections/ledger}
+\input{sections/formal}
+\input{sections/impl}
+\input{sections/eval}
+\input{sections/discussion}
+\input{sections/conclusion}
+
+\section*{Acknowledgment}
+The authors used Anthropic Claude (Opus, Sonnet and Haiku models) as AI assistants. The AI drafted text in all sections, produced the figures and the table and plot code, and wrote most of the Rust implementation, the ProVerif models and the evaluation scripts. The authors directed the work, reviewed every section, checked each cited source and each reported number against the data, and take full responsibility for the content.
+
+\ifdefined\named\input{sections/appendix}\fi
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
