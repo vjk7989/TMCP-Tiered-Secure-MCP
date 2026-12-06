@@ -10,6 +10,14 @@ A server offers tools, resources and prompts.
 A server can also ask the client for a model completion, called sampling.
 The base protocol has no message authentication.
 A server states its own capabilities, and the client has no means to check them.
+Figure~\ref{fig:layers} shows the protocol stack, what MCP lacks, and where TMCP adds its layers.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/layers.pdf}
+\caption{The protocol stack. MCP has no message authentication, binds no agent identity and pins no tools, and TMCP LITE and FULL add these checks on the message path. The ledger stays off the path, and the right column lists the attack scenarios that each tier stops in our suite.}
+\label{fig:layers}
+\end{figure*}
 
 \subsection{Related Work}
 We group related work in five parts.

@@ -30,7 +30,8 @@ SECTIONS = [
     "formal", "impl", "eval", "discussion", "conclusion",
 ]
 # ADR-048: named-only appendix: the package carries the appendix section and every included figure
-FIGURES = ["handshake", "layers", "system", "today-vs-tmcp"]
+# ADR-050: paper-writing guide (teaser figure added)
+FIGURES = ["handshake", "layers", "system", "teaser", "today-vs-tmcp"]
 DATA = ["attacks", "equivocation", "ledger", "msg_overhead"]
 EXPECTED_FILES = sorted(
     ["00README.json", "main.tex", "main.bbl", "refs.bib"]

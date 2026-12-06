@@ -22,6 +22,12 @@ With at most f of N=3f+1 validators faulty, the quorum prevents a split view.
 The log, and the ledger with f+1 double signers, only detect a split view.
 Detection needs one client to receive two signed heads of the same log size or ledger height.
 
+## At a glance
+
+![TMCP at a glance: the concept and the key results](docs/img/teaser.svg)
+
+The figure shows MCP today, where TMCP adds checks, and the main results.
+
 ## How it works
 
 ### MCP today and with TMCP

@@ -1,4 +1,8 @@
 \section{Evaluation}\label{sec:eval}
+We run three experiments.
+The attack suite asks whether each tier stops each attack, and whether the anchor stops a split view.
+The per-message test asks what each tier costs for one message.
+The ledger test asks what the quorum costs against a transparency log.
 \subsection{Setup}
 All tests run in one process on one machine, with no network.
 The machine has an AMD Ryzen 7 5800HS CPU (8 cores, 16 threads) and 16 GB of RAM.
@@ -35,6 +39,7 @@ The tests do not measure the time to serialize a message or to process it.
 
 \subsection{Attacks}
 Every tested cell of Table~\ref{tab:threats} shows the measured outcome.
+Figure~\ref{fig:attacks} shows the outcome of each scenario in each tier.
 The tested cells are thirty-five tier cells and the three L1 and L1b cells.
 The n/a and dash cells have no test.
 % from attacks.csv
@@ -43,6 +48,52 @@ LITE blocks or flags every applicable scenario except A1b and A11.
 FULL blocks or flags every scenario except A1b.
 A1b is a poisoned description from a registered publisher, and no mechanism of TMCP judges text.
 LITE does not authenticate the client, so A11 passes in LITE.
+
+\begin{figure}[t]
+\centering
+\expandafter\def\csname appfillblocked\endcsname{wlblocked}
+\expandafter\def\csname appfillflagged\endcsname{wlflagged}
+\expandafter\def\csname appfilldetected\endcsname{wldetected}
+\expandafter\def\csname appfillpassed\endcsname{wlpassed}
+\expandafter\def\csname appfilln/a\endcsname{white}
+\expandafter\def\csname apptxtblocked\endcsname{white}
+\expandafter\def\csname apptxtflagged\endcsname{black}
+\expandafter\def\csname apptxtdetected\endcsname{black}
+\expandafter\def\csname apptxtpassed\endcsname{black}
+\expandafter\def\csname apptxtn/a\endcsname{black}
+\expandafter\def\csname appletblocked\endcsname{B}
+\expandafter\def\csname appletflagged\endcsname{F}
+\expandafter\def\csname appletdetected\endcsname{D}
+\expandafter\def\csname appletpassed\endcsname{P}
+\expandafter\def\csname appletn/a\endcsname{--}
+
+\def\appdropq"#1\relax{#1}
+\def\appcsvthree#1","#2","#3","#4\relax{\def\appfielda{\appdropq#1\relax}\def\appfieldb{#2}\def\appfieldc{#3}}
+\newcommand{\appattackrow}[1]{\pgfplotstablegetelem{#1}{[index]0}\of\attackstab\expandafter\appcsvthree\pgfplotsretval","","","\relax}
+
+\begin{tikzpicture}[x=1.1cm, y=-0.36cm, font=\sffamily\footnotesize]
+\foreach \s in {0,...,12}{%
+  \foreach \t in {0,1,2}{%
+    \pgfmathtruncatemacro\r{1+3*\s+\t}%
+    \appattackrow{\r}%
+    \edef\appcell{\csname appfill\appfieldc\endcsname}%
+    \edef\apptxt{\csname apptxt\appfieldc\endcsname}%
+    \edef\appltr{\csname applet\appfieldc\endcsname}%
+    \fill[\appcell, draw=white, line width=0.6pt] (\t,\s) rectangle ++(1,1);%
+    \node[text=\apptxt] at (\t+0.5,\s+0.5) {\appltr};%
+    \ifnum\t=0 \node[anchor=east] at (-0.1,\s+0.5) {\appfielda};\fi}}
+\node at (0.5,-0.6) {plain};
+\node at (1.5,-0.6) {LITE};
+\node at (2.5,-0.6) {FULL};
+\foreach \l/\c/\k/\x/\y in {B/wlblocked/blocked/-1.2/14.2, F/wlflagged/flagged/0.6/14.2, D/wldetected/detected/2.4/14.2, P/wlpassed/passed/-1.2/15.4}{%
+  \fill[\c] (\x,\y) rectangle ++(0.4,0.7);%
+  \node[anchor=west] at (\x+0.5,\y+0.35) {\l\,\k};}
+\fill[white, draw=black!30, line width=0.4pt] (0.6,15.4) rectangle ++(0.4,0.7);
+\node[anchor=west] at (1.1,15.75) {--\,n/a};
+\end{tikzpicture}
+\caption{Outcome of each attack scenario in each tier. B means blocked, F means flagged, D means detected and P means passed. Plain MCP passes every scenario that applies to it, and FULL blocks or flags every scenario except A1b.}
+\label{fig:attacks}
+\end{figure}
 
 A3b is flagged and not blocked: the host asks the user.
 In LITE, A4 is flagged: the host asks the user, and the secret stays at A only because the scripted user denies.
@@ -77,6 +128,8 @@ Anchor & Variant & Outcome \\
 \end{tabular}
 \end{table}
 These tests use scripted attackers, so they show that the mechanisms reject these scripted attacks and say nothing about LLM behaviour.
+The result is that each tier stops the scenarios that its mechanisms cover.
+With at most $f$ faulty validators the ledger quorum blocks a split view, and the log only detects it.
 
 \subsection{Per-Message Cost}
 Figure~\ref{fig:msg} shows the median time of one request-reply round trip, with the confidence interval.
@@ -87,7 +140,7 @@ Both sides serialize and parse JSON.
 FULL also runs the host and server policy checks and appends to the audit log.
 \begin{figure}[t]
 \centering
-\newcommand{\msgseries}[1]{%
+\newcommand{\msgseries}[2]{%
   \def\sdata{}%
   \foreach \k in {0,1,2}{%
     \pgfmathtruncatemacro\r{#1+\k}%
@@ -98,16 +151,16 @@ FULL also runs the host and server policy checks and appends to the audit log.
     \pgfkeys{/pgf/fpu, /pgf/fpu/output format=fixed}%
     \pgfmathsetmacro\yv{\md/1000}\pgfmathsetmacro\ep{(\hi-\md)/1000}\pgfmathsetmacro\em{(\md-\lo)/1000}%
     \xdef\sdata{\sdata (\sz,\yv) += (0,\ep) -= (0,\em) }}%
-  \edef\tmp{\noexpand\addplot+ coordinates{\sdata};}\tmp}
+  \edef\tmp{\noexpand\addplot[#2] coordinates{\sdata};}\tmp}
 \begin{tikzpicture}
 \begin{axis}[width=\columnwidth, height=4.6cm, xmode=log, ymode=log,
   xtick={256,4096,65536}, xticklabels={256\,B,4\,KiB,64\,KiB},
   minor tick num=0, xlabel={Message size}, ylabel={Median ($\mu$s)},
-  tick label style={font=\footnotesize}, legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west},
+  tick label style={font=\footnotesize}, legend style={font=\scriptsize, at={(0.5,-0.3)}, anchor=north, legend columns=3},
   error bars/y dir=both, error bars/y explicit]
-\msgseries{0}
-\msgseries{3}
-\msgseries{6}
+\msgseries{0}{tier plain}
+\msgseries{3}{tier lite}
+\msgseries{6}{tier full}
 \legend{Plain,LITE,FULL}
 \end{axis}
 \end{tikzpicture}
@@ -123,6 +176,7 @@ Then the median at 256\,B is 25.3\,$\mu$s in LITE and 68.7\,$\mu$s in FULL.
 At 64\,KiB it is 238.5\,$\mu$s (LITE) and 309.7\,$\mu$s (FULL).
 % from msg_overhead.csv:msg/lite-fullwin/256; msg_overhead.csv:msg/full-fullwin/256; msg_overhead.csv:msg/lite-fullwin/65536; msg_overhead.csv:msg/full-fullwin/65536; msg_overhead.README.md:744 to 871
 One handshake, both sides, costs a median of 319.9\,$\mu$s (LITE) and 625.1\,$\mu$s (FULL), and a session pays it once.
+The result is that each tier adds microseconds to a message, and FULL adds more than LITE.
 % from msg_overhead.csv:handshake/lite; msg_overhead.csv:handshake/full
 
 \subsection{Ledger and Transparency Log}
@@ -138,22 +192,22 @@ The log time covers one signature check, one canonical encoding and one append f
 % from ledger.README.md:Timed region
 \begin{figure}[t]
 \centering
-\newcommand{\ledgerseries}[1]{%
+\newcommand{\ledgerseries}[2]{%
   \def\sdata{}%
   \foreach \k in {0,1,2,3}{%
     \pgfmathtruncatemacro\r{#1+\k}%
     \pgfplotstablegetelem{\r}{batch}\of\ledgertab \let\bt\pgfplotsretval
     \pgfplotstablegetelem{\r}{p50_us}\of\ledgertab \let\pv\pgfplotsretval
     \xdef\sdata{\sdata (\bt,\pv) }}%
-  \edef\tmp{\noexpand\addplot+ coordinates{\sdata};}\tmp}
+  \edef\tmp{\noexpand\addplot[#2] coordinates{\sdata};}\tmp}
 \begin{tikzpicture}
 \begin{axis}[width=\columnwidth, height=4.6cm, xmode=log, ymode=log,
   xtick={1,10,100,1000}, xticklabels={1,10,100,1000}, minor tick num=0,
   xlabel={Batch size (transactions)}, ylabel={p50 ($\mu$s)},
-  tick label style={font=\footnotesize}, legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west}]
-\ledgerseries{0}
-\ledgerseries{12}
-\ledgerseries{16}
+  tick label style={font=\footnotesize}, legend style={font=\scriptsize, at={(0.5,-0.3)}, anchor=north, legend columns=3}]
+\ledgerseries{0}{sys ledger4}
+\ledgerseries{12}{sys ledger13}
+\ledgerseries{16}{sys translog}
 \legend{Ledger $N=4$,Ledger $N=13$,Translog}
 \end{axis}
 \end{tikzpicture}
@@ -176,3 +230,6 @@ The client checks the $N$ vote signatures, the inclusion path and the transactio
 The log client already holds a head.
 It checks one tree-head signature, a consistency proof, the inclusion path, the JSON leaf with its canonical encoding and the transaction signature.
 These times are an upper bound on the cost of the quorum in this implementation.
+
+The result is that the quorum costs more time than the log.
+This is the cost of the guarantee against a split view with at most $f$ faulty validators.

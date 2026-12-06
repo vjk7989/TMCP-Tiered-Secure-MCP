@@ -1,87 +1,34 @@
-\pgfplotstableread[col sep=tab, header=false]{data/attacks.csv}\appattackstab
 \pgfplotstableread[col sep=comma]{data/msg_overhead.csv}\appmsgtab
 \pgfplotstableread[col sep=comma]{data/ledger.csv}\appledgertab
 
 \appendices
 \section{Figures for Readers}
 The code, the ProVerif models, the tests and the measured data are at \url{https://github.com/vjk7989/TMCP-Tiered-Secure-MCP}.
-This appendix shows three diagrams and the test data as graphs.
-The diagrams show how MCP works today, where TMCP sits in the protocol stack, and the system parts.
-Table~\ref{tab:threats} explains the attack ids.
+This appendix shows one diagram and the test data as graphs.
+The diagram shows how MCP works today and where TMCP adds checks.
 Every graph reads the same data files as the tables and plots in the main text.
 The formal results come from the section on formal verification.
 
 
 \begin{figure}[t]
 \centering
-\definecolor{appink}{HTML}{2D3142}
-\definecolor{appmuted}{HTML}{8B97B3}
-\definecolor{applight}{HTML}{D5DAE6}
-\definecolor{appaccent}{HTML}{EFB29C}
-\expandafter\def\csname appfillblocked\endcsname{appink}
-\expandafter\def\csname appfillflagged\endcsname{appmuted}
-\expandafter\def\csname appfilldetected\endcsname{applight}
-\expandafter\def\csname appfillpassed\endcsname{appaccent}
-\expandafter\def\csname appfilln/a\endcsname{white}
-\expandafter\def\csname apptxtblocked\endcsname{white}
-\expandafter\def\csname apptxtflagged\endcsname{black}
-\expandafter\def\csname apptxtdetected\endcsname{black}
-\expandafter\def\csname apptxtpassed\endcsname{black}
-\expandafter\def\csname apptxtn/a\endcsname{black}
-\expandafter\def\csname appletblocked\endcsname{B}
-\expandafter\def\csname appletflagged\endcsname{F}
-\expandafter\def\csname appletdetected\endcsname{D}
-\expandafter\def\csname appletpassed\endcsname{P}
-\expandafter\def\csname appletn/a\endcsname{--}
-
-\def\appdropq"#1\relax{#1}
-\def\appcsvthree#1","#2","#3","#4\relax{\def\appfielda{\appdropq#1\relax}\def\appfieldb{#2}\def\appfieldc{#3}}
-\newcommand{\appattackrow}[1]{\pgfplotstablegetelem{#1}{[index]0}\of\appattackstab\expandafter\appcsvthree\pgfplotsretval","","","\relax}
-
-\begin{tikzpicture}[x=1.1cm, y=-0.36cm, font=\footnotesize]
-\foreach \s in {0,...,12}{%
-  \foreach \t in {0,1,2}{%
-    \pgfmathtruncatemacro\r{1+3*\s+\t}%
-    \appattackrow{\r}%
-    \edef\appcell{\csname appfill\appfieldc\endcsname}%
-    \edef\apptxt{\csname apptxt\appfieldc\endcsname}%
-    \edef\appltr{\csname applet\appfieldc\endcsname}%
-    \fill[\appcell, draw=white, line width=0.6pt] (\t,\s) rectangle ++(1,1);%
-    \node[text=\apptxt] at (\t+0.5,\s+0.5) {\appltr};%
-    \ifnum\t=0 \node[anchor=east] at (-0.1,\s+0.5) {\appfielda};\fi}}
-\node at (0.5,-0.6) {plain};
-\node at (1.5,-0.6) {LITE};
-\node at (2.5,-0.6) {FULL};
-\foreach \l/\c/\k/\x/\y in {B/appink/blocked/-1.2/14.2, F/appmuted/flagged/0.6/14.2, D/applight/detected/2.4/14.2, P/appaccent/passed/-1.2/15.4}{%
-  \fill[\c] (\x,\y) rectangle ++(0.4,0.7);%
-  \node[anchor=west] at (\x+0.5,\y+0.35) {\l\,\k};}
-\fill[white, draw=black!30, line width=0.4pt] (0.6,15.4) rectangle ++(0.4,0.7);
-\node[anchor=west] at (1.1,15.75) {--\,n/a};
-\end{tikzpicture}
-\caption{Outcome of each attack scenario in each tier. B means blocked, F means flagged, D means detected and P means passed. Plain MCP passes every scenario that applies to it.}
-\label{fig:app-attacks}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\newcommand{\apptxseries}[1]{%
+\newcommand{\apptxseries}[2]{%
   \def\sdata{}%
   \foreach \k in {0,1,2,3}{%
     \pgfmathtruncatemacro\r{#1+\k}%
     \pgfplotstablegetelem{\r}{batch}\of\appledgertab \let\bt\pgfplotsretval
     \pgfplotstablegetelem{\r}{tx_per_s}\of\appledgertab \let\tx\pgfplotsretval
     \xdef\sdata{\sdata (\bt,\tx) }}%
-  \edef\tmp{\noexpand\addplot+ coordinates{\sdata};}\tmp}
+  \edef\tmp{\noexpand\addplot[#2, mark=none] coordinates{\sdata};}\tmp}
 
 \begin{tikzpicture}
 \begin{axis}[ybar, width=\columnwidth, height=5cm, ymode=log, ymin=100, ymax=100000,
   bar width=5pt, symbolic x coords={1,10,100,1000}, xtick=data,
   xlabel={Batch size (transactions)}, ylabel={Transactions per second},
-  tick label style={font=\footnotesize},
   legend style={font=\scriptsize, at={(0.5,-0.32)}, anchor=north}, legend columns=3]
-\apptxseries{0}
-\apptxseries{12}
-\apptxseries{16}
+\apptxseries{0}{sys ledger4, fill=wlledgerfour}
+\apptxseries{12}{sys ledger13, fill=wlledgerthirteen}
+\apptxseries{16}{sys translog, fill=wllog}
 \legend{Ledger $N=4$,Ledger $N=13$,Translog}
 \end{axis}
 \end{tikzpicture}
@@ -92,7 +39,7 @@ The formal results come from the section on formal verification.
 \begin{figure}[t]
 \centering
 % overhead of a tier against the plain rows 0 to 2: \appohseries{first row of the tier}
-\newcommand{\appohseries}[1]{%
+\newcommand{\appohseries}[2]{%
   \def\sdata{}%
   \foreach \k in {0,1,2}{%
     \pgfmathtruncatemacro\r{#1+\k}%
@@ -102,17 +49,17 @@ The formal results come from the section on formal verification.
     \pgfkeys{/pgf/fpu, /pgf/fpu/output format=fixed}%
     \pgfmathsetmacro\ov{(\tr/\pl-1)*100}%
     \xdef\sdata{\sdata (\sz,\ov) }}%
-  \edef\tmp{\noexpand\addplot+ coordinates{\sdata};}\tmp}
+  \edef\tmp{\noexpand\addplot[#2] coordinates{\sdata};}\tmp}
 
 \begin{tikzpicture}
 \begin{axis}[width=\columnwidth, height=5cm, xmode=log,
   xtick={256,4096,65536}, xticklabels={256\,B,4\,KiB,64\,KiB}, minor tick num=0,
   xlabel={Message size}, ylabel={Overhead over plain (\%)}, ymin=0, ymax=1600,
-  tick label style={font=\footnotesize}, legend style={font=\scriptsize, at={(0.97,0.97)}, anchor=north east}]
-\appohseries{3}
-\appohseries{6}
-\appohseries{9}
-\appohseries{12}
+  legend style={font=\scriptsize, at={(0.5,-0.3)}, anchor=north}, legend columns=2]
+\appohseries{3}{tier lite}
+\appohseries{6}{tier full}
+\appohseries{9}{tier lite, dashed}
+\appohseries{12}{tier full, dashed}
 \legend{LITE,FULL,LITE full window,FULL full window}
 \end{axis}
 \end{tikzpicture}
@@ -127,10 +74,10 @@ The formal results come from the section on formal verification.
 \begin{tikzpicture}
 \begin{axis}[ybar, width=\columnwidth, height=4.6cm, bar width=12pt, ymin=0, ymax=40,
   symbolic x coords={LITE,FULL,Revocation}, xtick=data, enlarge x limits=0.25,
-  ylabel={Count}, nodes near coords, tick label style={font=\footnotesize},
-  legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west}]
-\addplot+ coordinates{(LITE,7) (FULL,10) (Revocation,5)};
-\addplot+ coordinates{(LITE,16) (FULL,17) (Revocation,8)};
+  ylabel={Count}, nodes near coords,
+  legend style={font=\scriptsize, at={(0.5,-0.25)}, anchor=north}, legend columns=2]
+\addplot[outcome blocked] coordinates{(LITE,7) (FULL,10) (Revocation,5)};
+\addplot[outcome flagged] coordinates{(LITE,16) (FULL,17) (Revocation,8)};
 \legend{ProVerif queries,Mutants that falsify their query}
 \end{axis}
 \end{tikzpicture}
@@ -147,45 +94,35 @@ The formal results come from the section on formal verification.
 
 \begin{figure*}[!t]
 \centering
-% one point of a column of ledger.csv: \appcol{row}{column}{x name}
-\newcommand{\appcol}[3]{\pgfplotstablegetelem{#1}{#2}\of\appledgertab \edef\appv{(#3,\pgfplotsretval)}}
-\newcommand{\appseries}[1]{%
-  \appcol{0}{#1}{L4}\let\ap\appv \appcol{12}{#1}{L13}\let\aq\appv \appcol{16}{#1}{Log}\let\ar\appv
-  \edef\tmp{\noexpand\addplot+ coordinates{\ap\aq\ar};}\tmp}
+% one bar of a column of ledger.csv: \appbar{style}{column}{row}{x name}{shift}
+\newcommand{\appbar}[5]{\pgfplotstablegetelem{#3}{#2}\of\appledgertab \edef\tmp{\noexpand\addplot[#1, mark=none, bar shift=#5] coordinates{(#4,\pgfplotsretval)};}\tmp}
 
 \begin{tikzpicture}
 \begin{axis}[name=left, ybar, width=0.44\textwidth, height=5cm, ymode=log, ymin=10, ymax=1000,
-  bar width=14pt, symbolic x coords={L4,L13,Log}, xtick=data,
+  bar width=14pt, symbolic x coords={L4,L13,Log}, xtick={L4,L13,Log},
   xticklabels={Ledger $N=4$,Ledger $N=13$,Translog}, enlarge x limits=0.3,
-  ylabel={Client ingest p50 ($\mu$s)}, tick label style={font=\scriptsize}]
-\appseries{ingest_p50_us}
+  title={Client ingest, p50 time of one entry}, ylabel={Time ($\mu$s, log scale)}, tick label style={font=\scriptsize}]
+\appbar{sys ledger4, fill=wlledgerfour}{ingest_p50_us}{0}{L4}{0pt}
+\appbar{sys ledger13, fill=wlledgerthirteen}{ingest_p50_us}{12}{L13}{0pt}
+\appbar{sys translog, fill=wllog}{ingest_p50_us}{16}{Log}{0pt}
 \end{axis}
 \begin{axis}[at={(left.east)}, xshift=1.8cm, anchor=west, ybar, width=0.44\textwidth, height=5cm,
-  ymode=log, ymin=10, ymax=10000, bar width=9pt, symbolic x coords={L4,L13,Log}, xtick=data,
+  ymode=log, ymin=10, ymax=10000, bar width=9pt, symbolic x coords={L4,L13,Log}, xtick={L4,L13,Log},
   xticklabels={Ledger $N=4$,Ledger $N=13$,Translog}, enlarge x limits=0.3,
-  ylabel={Commit time, batch of 1 ($\mu$s)}, tick label style={font=\scriptsize},
-  legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west}]
-\appseries{p50_us}
-\appseries{p95_us}
-\legend{p50,p95}
+  title={Commit of a batch of 1, p50 and p95 time}, ylabel={Time ($\mu$s, log scale)}, tick label style={font=\scriptsize},
+  legend style={font=\scriptsize, at={(0.5,-0.25)}, anchor=north}, legend columns=2]
+\appbar{sys ledger4, fill=wlledgerfour}{p50_us}{0}{L4}{-4.5pt}
+\appbar{sys ledger13, fill=wlledgerthirteen}{p50_us}{12}{L13}{-4.5pt}
+\appbar{sys translog, fill=wllog}{p50_us}{16}{Log}{-4.5pt}
+\appbar{sys ledger4, fill=wlledgerfour, fill opacity=0.45}{p95_us}{0}{L4}{4.5pt}
+\appbar{sys ledger13, fill=wlledgerthirteen, fill opacity=0.45}{p95_us}{12}{L13}{4.5pt}
+\appbar{sys translog, fill=wllog, fill opacity=0.45}{p95_us}{16}{Log}{4.5pt}
+\addlegendimage{ybar, fill=black!70, draw=black!70}\addlegendentry{p50}
+\addlegendimage{ybar, fill=black!70, draw=black!70, fill opacity=0.45}\addlegendentry{p95 (lighter bar)}
 \end{axis}
 \end{tikzpicture}
 \caption{Left, client ingest p50 time of one entry. Right, p50 and p95 commit time of a batch of 1. Time is in microseconds on a log scale.}
 \label{fig:app-ingest}
-\end{figure*}
-
-\begin{figure*}[!t]
-\centering
-\includegraphics[width=\textwidth]{figures/layers.pdf}
-\caption{Where TMCP sits in the protocol stack.}
-\label{fig:app-layers}
-\end{figure*}
-
-\begin{figure*}[!t]
-\centering
-\includegraphics[width=\textwidth]{figures/system.pdf}
-\caption{System architecture of TMCP.}
-\label{fig:app-system}
 \end{figure*}
 
 \clearpage

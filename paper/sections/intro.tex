@@ -3,6 +3,14 @@ The Model Context Protocol (MCP)~\cite{mcpspec} connects large language model (L
 A host application runs the agent and talks to many MCP servers.
 Each server describes its tools in natural language, and the model reads this text.
 This design makes MCP easy to extend, and it gives an attacker many places to act.
+Figure~\ref{fig:teaser} shows the idea of TMCP and the main results.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/teaser.pdf}
+\caption{Top: today, a poisoned tool, a fake server or a replayed message reaches the agent. TMCP puts the LITE and FULL checks on the message path and keeps the ledger off the path. Bottom: FULL blocks 11 of 13 attack scenarios, a ledger commit takes 679\,$\mu$s (N=4) against 60\,$\mu$s for the transparency log, and all 22 proof queries hold.}
+\label{fig:teaser}
+\end{figure*}
 
 Recent studies list the attacks.
 A server can poison a tool description~\cite{huang2026threat}.
@@ -17,6 +25,7 @@ Measurement studies show that the problem is real.
 Of 8,900 multi-version servers in the public registry, 51.1\,\% changed their advertised description, packages or endpoints~\cite{kraishan2026drift}.
 In the same set, 40.6\,\% made at least one silent change of meaning~\cite{kraishan2026drift}.
 A study of six registries finds vulnerable servers and weak registry checks~\cite{li2026firstlook}.
+The problem matters because tools change in silence in real registries~\cite{kraishan2026drift}, and MCP pins no tools, so a client cannot detect the change.
 
 Related proposals fall into three groups.
 One group fixes the protocol.

@@ -7,6 +7,15 @@ The FULL tier is the LITE tier plus identity, a security context, policy, taint 
 The ledger or transparency log stores data that is not on the hot path.
 Section~\ref{sec:ledger} gives the details of the anchor.
 
+Figure~\ref{fig:system} shows the parts of the system and the paths between them.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/system.pdf}
+\caption{The parts of TMCP. The client library and the server talk over the handshake and MAC path, and the ledger sends only light proofs to the client, off the message path. The ledger needs 3 of its 4 validator votes for a final header.}
+\label{fig:system}
+\end{figure*}
+
 \subsection{Records and Encodings}
 TMCP signs a canonical JSON form of each record.
 TMCP sorts keys by code point order.

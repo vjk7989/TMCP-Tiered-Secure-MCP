@@ -177,15 +177,32 @@ class TestEvalSource(unittest.TestCase):
     def test_measured_outcomes_sentence_replaces_the_attack_table(self):
         # Table II (the measured table) is gone: one sentence says the measured cells equal the
         # expected ones, and a `% from attacks.csv` comment keeps the data link.
+        # ADR-050: paper-writing guide. The attack outcomes are now also a figure in the body
+        # (fig:attacks, moved from the appendix). Its pointer sentence sits between the first
+        # two sentences; the figure reads data/attacks.csv and types no outcome table by hand.
         self.assertNotIn("\\label{tab:attacks}", self.eval)
         self.assertIn(
             "Every tested cell of Table~\\ref{tab:threats} shows the measured outcome.\n"
+            "Figure~\\ref{fig:attacks} shows the outcome of each scenario in each tier.\n"
             "The tested cells are thirty-five tier cells and the three L1 and L1b cells.\n"
             "The n/a and dash cells have no test.\n"
             "% from attacks.csv\n",
             self.eval,
         )
         self.assertIn("\\label{tab:threats}", read(THREAT))
+        self.assertRegex(self.eval, r"\\pgfplotstableread\[[^\]]*\]\{data/attacks\.csv\}\\attackstab")
+        figs = [b for b in re.findall(r"\\begin\{figure\}(.*?)\\end\{figure\}", self.eval, re.S)
+                if "\\label{fig:attacks}" in b]
+        self.assertEqual(len(figs), 1)
+        fig = figs[0]
+        self.assertIn("\\of\\attackstab", fig)
+        self.assertNotIn("\\begin{tabular}", fig)
+        rows = csv_table("attacks.csv")
+        self.assertEqual(len(rows) % 3, 0)
+        self.assertIn("\\foreach \\s in {0,...,%d}" % (len(rows) // 3 - 1), fig)
+        self.assertIn("\\foreach \\t in {0,1,2}", fig)
+        # no scenario id is typed by hand: the row labels come from the CSV
+        self.assertNotRegex(re.sub(r"\\caption\{.*?\}\n", "", fig, flags=re.S), r"\bA\d+[ab]?\b")
 
     def test_l1_table_is_built_from_the_csv(self):
         self.assertIn("\\label{tab:l1}", self.eval)

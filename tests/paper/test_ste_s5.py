@@ -30,8 +30,8 @@ SECTIONS = (
     "intro", "background", "threat", "design", "ledger",
     "formal", "impl", "eval", "discussion", "conclusion",
 )
-ANON_LIMIT = 8  # last page that may hold body text and the Acknowledgment
-ANON_MAX_PAGES = 9  # references may start on page 9
+ANON_LIMIT = 8  # the body still fills at least eight pages
+# ADR-049: venue dropped. ANON_MAX_PAGES (9) is gone: there is no page limit.
 NAMED_MAX_PAGES = 13  # ADR-048: named-only appendix (nine body pages plus the appendix; measured 12)
 ACK_END = "full responsibility for the content"
 ACK_HEAD = "ACKNOWLEDGMENT"
@@ -55,6 +55,7 @@ def load_module(name, path):
 
 
 ste = load_module("ste_check_s5", STE)
+ALLOW050 = load_module("adr050_allow_s5", ROOT / "tests" / "paper" / "adr050_allow.py")
 
 
 def strip_comments(text):
@@ -87,7 +88,14 @@ def corpus(read):
 
 
 def read_new(rel):
-    return (ROOT / rel).read_bytes()
+    data = (ROOT / rel).read_bytes()
+    if rel.startswith("paper/sections/"):
+        # ADR-050: paper-writing guide. The new and moved figures, pointer and narrative
+        # sentences and pgfplots style arguments listed in adr050_allow are taken out;
+        # every other word, number, cite and ref stays compared with the base.
+        name = rel.removeprefix("paper/sections/").removesuffix(".tex")
+        data = ALLOW050.restore(name, data.decode("utf-8")).encode("utf-8")
+    return data
 
 
 def cmd_args(text, cmd):
@@ -225,28 +233,45 @@ class TestAnonymousPageFit(unittest.TestCase):
         cls.pages = pdf_pages("main.pdf")
         cls.heads = heading_patterns()
 
-    def test_total_pages_at_most_nine(self):
-        self.assertLessEqual(len(self.pages), ANON_MAX_PAGES)
+    # ADR-049: venue dropped. There is no page limit, so the 9-page / page-8 checks become
+    # structure checks: every heading before the Acknowledgment, the Acknowledgment once,
+    # the references after it, and no heading after the references start.
+    def test_acknowledgment_once_and_ends_before_the_references(self):
+        # was test_page_eight_ends_the_acknowledgment (ADR-049: venue dropped)
+        text = "\f".join(self.pages)
+        self.assertEqual(text.count(ACK_HEAD), 1)
+        self.assertEqual(norm(text).count(ACK_END), 1)
+        self.assertLess(norm(text).find(ACK_END), norm(text).find(REF_HEAD))
 
     def test_has_at_least_eight_pages(self):
         self.assertGreaterEqual(len(self.pages), ANON_LIMIT)
 
-    def test_page_eight_ends_the_acknowledgment(self):
-        self.assertIn(ACK_END, norm(self.pages[ANON_LIMIT - 1]))
-        self.assertIn(ACK_HEAD, self.pages[ANON_LIMIT - 1])
+    def test_every_heading_before_the_acknowledgment(self):
+        # was test_total_pages_at_most_nine (ADR-049: venue dropped)
+        text = "\f".join(self.pages)
+        ack = text.find(ACK_HEAD)
+        self.assertGreater(ack, 0)
+        for p in self.heads:
+            with self.subTest(heading=p.pattern):
+                m = p.search(text)
+                self.assertIsNotNone(m, "heading not in the PDF")
+                self.assertLess(m.start(), ack, "heading after the Acknowledgment")
 
     def test_pages_one_to_eight_non_empty(self):
         for i, page in enumerate(self.pages[:ANON_LIMIT], 1):
             with self.subTest(page=i):
                 self.assertTrue(page.strip(), f"page {i} is empty")
 
-    def test_no_heading_or_acknowledgment_after_page_eight(self):
-        for i, page in enumerate(self.pages[ANON_LIMIT:], ANON_LIMIT + 1):
-            with self.subTest(page=i):
-                self.assertNotIn(ACK_HEAD, page)
-                self.assertNotIn(ACK_END, norm(page))
-                hits = [p.pattern for p in self.heads if p.search(page)]
-                self.assertEqual(hits, [], f"heading on page {i}")
+    def test_no_heading_or_acknowledgment_after_the_references_start(self):
+        # was test_no_heading_or_acknowledgment_after_page_eight (ADR-049: venue dropped)
+        text = "\f".join(self.pages)
+        ref = text.find(REF_HEAD)
+        self.assertGreater(ref, 0)
+        tail = text[ref:]
+        self.assertNotIn(ACK_HEAD, tail)
+        self.assertNotIn(ACK_END, norm(tail))
+        hits = [p.pattern for p in self.heads if p.search(tail)]
+        self.assertEqual(hits, [], "heading after the references start")
 
     def test_references_follow_the_acknowledgment(self):
         text = "\f".join(self.pages)
@@ -257,10 +282,12 @@ class TestAnonymousPageFit(unittest.TestCase):
         # 10 sections; a broken extractor would make the heading test pass vacuously
         n_sections = sum(1 for p in self.heads if "[IVXL]" in p.pattern)
         self.assertEqual(n_sections, len(SECTIONS))
-        page_text = "\f".join(self.pages[:ANON_LIMIT])
+        # ADR-049: venue dropped. Search the body before the Acknowledgment, not pages 1..8.
+        text = "\f".join(self.pages)
+        body = text[:text.find(ACK_HEAD)]
         for p in self.heads:
             with self.subTest(heading=p.pattern):
-                self.assertTrue(p.search(page_text), "heading not found on pages 1..8")
+                self.assertTrue(p.search(body), "heading not found before the Acknowledgment")
 
     def test_heading_detector_flags_a_heading_line(self):
         fake = "[12] A. Author, title.\nX. CONCLUSION\nmore text"

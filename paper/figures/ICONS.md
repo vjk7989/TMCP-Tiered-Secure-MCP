@@ -10,6 +10,13 @@ The full licence text is in the upstream repositories.
 
 Icon names are the Tabler names. Each figure section lists the icons that figure uses.
 
+## teaser.svg
+
+- robot
+- server
+- shield-lock
+- database
+
 ## today-vs-tmcp.svg
 
 - user

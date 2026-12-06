@@ -53,8 +53,14 @@ def base(name):
     return r.stdout.replace("\r\n", "\n")
 
 
+ALLOW050 = load("adr050_allow_s3", ROOT / "tests" / "paper" / "adr050_allow.py")
+
+
 def new(name):
-    return (SECTIONS / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+    # ADR-050: paper-writing guide. The moved figures, pointer and narrative sentences and
+    # pgfplots style arguments listed in adr050_allow are taken out; any other change fails.
+    text = (SECTIONS / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+    return ALLOW050.restore(name.removesuffix(".tex"), text)
 
 
 def no_comments(text):

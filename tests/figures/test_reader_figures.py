@@ -61,7 +61,16 @@ ICON_SIG = {
 }
 ID_RE = re.compile(r"\bA\d+[ab]?\b")
 SVG_NS = "{http://www.w3.org/2000/svg}"
-CAPTION_COUNT = 8
+# ADR-050: paper-writing guide. The attack grid, layers and system figures move into the
+# body; the appendix keeps today-vs-tmcp and four graphs (was 8).
+CAPTION_COUNT = 5
+APPENDIX_GRAPHICS = ["figures/today-vs-tmcp.pdf"]
+# {label: (body section, graphic or None)} figures that ADR-050 moves out of the appendix
+MOVED_TO_BODY = {
+    "fig:attacks": ("eval", None),
+    "fig:layers": ("background", "figures/layers.pdf"),
+    "fig:system": ("design", "figures/system.pdf"),
+}
 
 
 def svg_path(name):
@@ -375,6 +384,9 @@ class AppendixTests(unittest.TestCase):
                                      read(os.path.join(PAPER, "sections", f)))
 
     def test_anonymous_pdf_text_equals_reference(self):
+        # ADR-050: paper-writing guide. ADR-049 drops the anonymous submission, so the
+        # anonymous text no longer has to equal the old reference build.
+        self.skipTest("obsolete after ADR-049: the body changes with the paper-writing guide")
         if not os.path.isfile(REF_PDF):
             self.skipTest("reference build missing: " + REF_PDF)
         if os.path.isfile(ANON_PDF):
@@ -417,8 +429,11 @@ class AppendixTests(unittest.TestCase):
     def test_graphs_read_csv_via_pgfplotstableread(self):
         app = read(APPENDIX)
         files = re.findall(r"\\pgfplotstableread(?:\[[^\]]*\])?\{([^}]*)\}", app)
-        self.assertEqual(set(files), {"data/attacks.csv", "data/msg_overhead.csv",
-                                      "data/ledger.csv"})
+        # ADR-050: paper-writing guide. The attack grid moved into eval.tex, so the appendix
+        # no longer reads data/attacks.csv; the body figure does (checked here).
+        self.assertEqual(set(files), {"data/msg_overhead.csv", "data/ledger.csv"})
+        self.assertRegex(read(os.path.join(PAPER, "sections", "eval.tex")),
+                         r"\\pgfplotstableread(?:\[[^\]]*\])?\{data/attacks\.csv\}")
         for f in files:
             with self.subTest(f):
                 self.assertTrue(os.path.isfile(os.path.join(PAPER, f)))
@@ -428,6 +443,22 @@ class AppendixTests(unittest.TestCase):
                 with self.subTest(body):
                     self.assertIn(body.strip(), g5, "hand-typed coordinates")
         self.assertNotRegex(app, r"\\addplot[^;]*table\s*\{\s*[0-9]")
+
+    def test_moved_figures_are_in_the_body_not_the_appendix(self):
+        # ADR-050: paper-writing guide. today-vs-tmcp is the only diagram left in the appendix.
+        app = read(APPENDIX)
+        self.assertEqual(re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}", app),
+                         APPENDIX_GRAPHICS)
+        for old in ("fig:app-attacks", "fig:app-layers", "fig:app-system"):
+            with self.subTest(old):
+                self.assertNotIn(old, app)
+        for label, (sec, graphic) in MOVED_TO_BODY.items():
+            with self.subTest(label):
+                body = read(os.path.join(PAPER, "sections", sec + ".tex"))
+                self.assertEqual(body.count("\\label{%s}" % label), 1)
+                self.assertNotIn("\\label{%s}" % label, app)
+                if graphic:
+                    self.assertIn("{%s}" % graphic, body)
 
     def test_appendix_figures_exist(self):
         for f in re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}", read(APPENDIX)):

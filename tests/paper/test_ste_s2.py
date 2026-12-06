@@ -46,6 +46,17 @@ def read(p):
     return Path(p).read_text(encoding="utf-8")
 
 
+def _load_allow050():
+    spec = importlib.util.spec_from_file_location(
+        "adr050_allow_s2", Path(__file__).resolve().parent / "adr050_allow.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ALLOW050 = _load_allow050()  # ADR-050: paper-writing guide (listed allowance)
+
+
 def base(rel, ref=BASE_REF):
     """File content at ref (default: the base ref), or None when git or the ref is missing."""
     try:
@@ -332,6 +343,9 @@ class TestAbstractAndMain(BaseCase):
         added = "\\ifdefined\\named\\input{sections/appendix}\\fi\n"
         self.assertEqual(self.main.count(added), 1)
         restored = self.main.replace(added, "", 1).replace(self.abs, self.base_abs, 1)
+        # ADR-050: paper-writing guide. The sans font line and the colour-code block are
+        # added once, as listed in adr050_allow.MAIN_ADDED; any other change still fails.
+        restored = ALLOW050.restore_main(restored)
         self.assertEqual(restored, self.base_main)
 
 

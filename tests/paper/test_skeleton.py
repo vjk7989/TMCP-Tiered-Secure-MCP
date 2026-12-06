@@ -343,14 +343,14 @@ ACK_TEXT = (
 )
 
 
-def pdf_text(name):
+def pdf_text(name, layout=True):
     exe = shutil.which("pdftotext")
     if exe is None:
         raise unittest.SkipTest("pdftotext not found")
     pdf = PAPER / "build" / name
     if not pdf.is_file():
         raise unittest.SkipTest(f"{name} not built")
-    r = subprocess.run([exe, "-layout", str(pdf), "-"], capture_output=True, text=True, errors="replace")
+    r = subprocess.run([exe, *(["-layout"] if layout else []), str(pdf), "-"], capture_output=True, text=True, errors="replace")
     return r.stdout
 
 
@@ -473,7 +473,8 @@ class TestR1P8Review(unittest.TestCase):
         self.assertIn("\\ifdefined\\named\\input{sections/appendix}\\fi\n", self.main)
 
     def test_named_pdf_has_the_repository_link_and_anonymous_pdf_has_none(self):
-        named = "".join(pdf_text("main-named.pdf").split())
+        # ADR-050: paper-writing guide. A two-column line break can split the URL in -layout mode.
+        named = "".join(pdf_text("main-named.pdf", layout=False).split())
         anon = "".join(pdf_text("main.pdf").split()).lower()
         if not named or not anon:
             self.skipTest("PDFs not built")

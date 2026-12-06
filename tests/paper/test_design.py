@@ -460,9 +460,16 @@ class TestFigures(unittest.TestCase):
     def test_handshake_figure(self):
         self.check("fig:handshake", "handshake.pdf")
 
-    def test_exactly_one_float(self):
-        # was exactly two floats; Fig. 1 dropped (page budget, user decision 2026-12-05)
-        self.assertEqual(len(self.figs), 1)
+    def test_system_figure(self):
+        # ADR-050: paper-writing guide. The system figure moves from the appendix into the body.
+        self.check("fig:system", "system.pdf")
+
+    def test_exactly_two_floats_system_then_handshake(self):
+        # was exactly one float (page budget). ADR-049: venue dropped, and ADR-050:
+        # paper-writing guide moves the system figure into the Overview: two floats, in order.
+        self.assertEqual(len(self.figs), 2)
+        labels = [re.search(r"\\label\{([^}]*)\}", body).group(1) for _, body in self.figs]
+        self.assertEqual(labels, ["fig:system", "fig:handshake"])
 
 
 # ---------------------------------------------------------------- AC 4: STE, labels, build

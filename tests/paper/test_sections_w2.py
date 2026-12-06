@@ -450,7 +450,11 @@ class TestIntroNoResults(unittest.TestCase):
 
     def test_intro_has_no_measured_numbers(self):
         """A number is allowed only in a sentence that carries a \\cite."""
-        self.assertEqual(uncited_numbers(section_text("intro")), [])
+        # ADR-050: paper-writing guide. The teaser figure caption states the key
+        # results, so figure environments are exempt; the prose stays checked.
+        prose = re.sub(r"\\begin\{figure\*?\}.*?\\end\{figure\*?\}", " ",
+                       section_text("intro"), flags=re.S)
+        self.assertEqual(uncited_numbers(prose), [])
 
     def test_intro_points_to_eval_by_ref(self):
         self.assertIn(r"\ref{sec:eval}", section_text("intro"))

@@ -2,6 +2,7 @@
 \usepackage{fontspec}
 \setmainfont{texgyretermes-regular.otf}[BoldFont=texgyretermes-bold.otf,ItalicFont=texgyretermes-italic.otf,BoldItalicFont=texgyretermes-bolditalic.otf]
 \setmonofont{texgyrecursor-regular.otf}[BoldFont=texgyrecursor-bold.otf,ItalicFont=texgyrecursor-italic.otf,BoldItalicFont=texgyrecursor-bolditalic.otf,Scale=MatchLowercase]
+\setsansfont{texgyreheros-regular.otf}[BoldFont=texgyreheros-bold.otf,ItalicFont=texgyreheros-italic.otf,BoldItalicFont=texgyreheros-bolditalic.otf]
 \usepackage{cite}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
@@ -9,6 +10,30 @@
 \usepackage{paralist}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
+% one colour code for the same condition in every figure
+\definecolor{wlplain}{HTML}{8B97B3}
+\definecolor{wllite}{HTML}{2E5AA8}
+\definecolor{wlfull}{HTML}{BF4520}
+\definecolor{wlledgerfour}{HTML}{BF4520}
+\definecolor{wlledgerthirteen}{HTML}{E8A48B}
+\definecolor{wllog}{HTML}{8B97B3}
+\definecolor{wlblocked}{HTML}{2D3142}
+\definecolor{wlflagged}{HTML}{8B97B3}
+\definecolor{wldetected}{HTML}{D5DAE6}
+\definecolor{wlpassed}{HTML}{EFB29C}
+\pgfplotsset{
+  every axis/.append style={font=\sffamily\footnotesize},
+  tier plain/.style={color=wlplain, mark=square*, mark options={fill=wlplain}},
+  tier lite/.style={color=wllite, mark=*, mark options={fill=wllite}},
+  tier full/.style={color=wlfull, mark=triangle*, mark options={fill=wlfull}},
+  sys ledger4/.style={color=wlledgerfour, mark=*, mark options={fill=wlledgerfour}},
+  sys ledger13/.style={color=wlledgerthirteen, mark=square*, mark options={fill=wlledgerthirteen}},
+  sys translog/.style={color=wllog, mark=triangle*, mark options={fill=wllog}},
+  outcome blocked/.style={color=wlblocked, fill=wlblocked},
+  outcome flagged/.style={color=wlflagged, fill=wlflagged},
+  outcome passed/.style={color=wlpassed, fill=wlpassed},
+  outcome na/.style={color=black!30, fill=white},
+}
 \usepackage{pgfplotstable}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}

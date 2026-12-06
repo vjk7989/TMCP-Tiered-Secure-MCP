@@ -66,8 +66,14 @@ def norm(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
+ALLOW050 = load_module("adr050_allow_s4", ROOT / "tests" / "paper" / "adr050_allow.py")
+
+
 def new_text(name):
-    return (SECTIONS_DIR / f"{name}.tex").read_text(encoding="utf-8").replace("\r\n", "\n")
+    # ADR-050: paper-writing guide. The teaser and system figures, their pointer sentences
+    # and the intro narrative sentence listed in adr050_allow are taken out; every other
+    # word, number, cite and ref stays compared with the base.
+    return ALLOW050.restore(name, (SECTIONS_DIR / f"{name}.tex").read_text(encoding="utf-8"))
 
 
 def base_text(name):
