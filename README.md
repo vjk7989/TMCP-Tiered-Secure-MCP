@@ -1,5 +1,7 @@
 # TMCP: A Tiered Secure Model Context Protocol with a Quorum-Signed Ledger for Off-Path Trust
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25034023.svg)](https://doi.org/10.5281/zenodo.25034023)
+
 Tadepalli Vijaya Krishna, Buckleson, vijay@buckleson.com
 
 ## Links
@@ -89,6 +91,21 @@ The files `scripts/env-paper.sh`, `proofs/run.sh` and `tests/tools/lib.sh` conta
 
 This is a research prototype. Do not use it in production.
 The authors submitted the paper for peer review. A preprint will follow on arXiv.
+
+## How to cite
+
+Tadepalli Vijaya Krishna. *TMCP: A Tiered Secure Model Context Protocol with a Quorum-Signed Ledger for Off-Path Trust.* Preprint, Zenodo, 2026. https://doi.org/10.5281/zenodo.25034023
+
+```bibtex
+@misc{tadepalli2026tmcp,
+  author    = {Tadepalli, Vijaya Krishna},
+  title     = {{TMCP}: A Tiered Secure Model Context Protocol with a Quorum-Signed Ledger for Off-Path Trust},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25034023},
+  url       = {https://doi.org/10.5281/zenodo.25034023}
+}
+```
 
 ## Licence
 

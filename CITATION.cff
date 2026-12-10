@@ -8,6 +8,7 @@ authors:
     affiliation: Buckleson
 repository-code: "https://github.com/vjk7989/TMCP-Tiered-Secure-MCP"
 url: "https://www.buckleson.com"
+doi: 10.5281/zenodo.25034023
 license: Apache-2.0
 version: "1.0.0"
 date-released: "2026-12-10"
