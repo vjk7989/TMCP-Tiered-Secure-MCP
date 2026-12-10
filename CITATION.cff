@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "TMCP: A Tiered Secure Model Context Protocol with a Quorum-Signed Ledger for Off-Path Trust"
+type: software
+authors:
+  - family-names: Tadepalli
+    given-names: Vijaya Krishna
+    affiliation: Buckleson
+repository-code: "https://github.com/vjk7989/TMCP-Tiered-Secure-MCP"
+url: "https://www.buckleson.com"
+license: Apache-2.0
+version: "1.0.0"
+date-released: "2026-12-10"

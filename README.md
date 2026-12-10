@@ -92,5 +92,6 @@ The authors submitted the paper for peer review. A preprint will follow on arXiv
 
 ## Licence
 
-The owner has not chosen a licence yet. Until then, all rights are reserved.
+The code, ProVerif models, tests and scripts are licensed under the Apache License 2.0 (`LICENSE`).
+The paper in `paper/pdf/` and the figures are licensed under Creative Commons Attribution 4.0 (`LICENSE-CC-BY-4.0`).
 Third-party notices are in `THIRD_PARTY_LICENSES.md`.
